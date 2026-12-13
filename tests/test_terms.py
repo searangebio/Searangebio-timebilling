@@ -8,9 +8,10 @@ from timebilling.db import kv_get
 from conftest import GOOD, accept_terms, do_login
 
 
-def test_terms_file_has_draft_banner_filled_details_and_version():
+def test_terms_file_has_filled_details_and_version():
     text = terms_mod.load_terms()
-    assert text.lstrip().startswith("> **Draft, have counsel review before publishing.**")
+    assert "draft" not in text.lower()
+    assert terms_mod.terms_version(text) == "2026-12-13"
     for detail in ("4444 Enterprises, LLC (dba Sea Range Bio)", "jason@searangebio.com", "State of California", "searangebio-timebilling"):
         assert detail in text, detail
     assert "[" not in text and "]" not in text
@@ -37,7 +38,7 @@ def test_terms_screen_has_checkbox_continue_and_link(signed_in_no_terms):
     html = signed_in_no_terms.get("/terms").get_data(as_text=True)
     assert 'type="checkbox"' in html and 'name="agree"' in html
     assert ">Continue<" in html and "disabled" in html
-    assert "/terms.md" in html and "Draft, have counsel review before publishing." in html
+    assert "/terms.md" in html and "draft" not in html.lower()
     assert signed_in_no_terms.get("/terms.md").status_code == 200
 
 

@@ -1,10 +1,8 @@
-> **Draft, have counsel review before publishing.**
-
 # searangebio-timebilling: Terms of Use and Disclaimer
 
-**Terms version:** 2026-12-draft-2
+**Terms version:** 2026-12-13
 
-This is a DRAFT. It is not legal advice and has not been reviewed by a lawyer.
+This is not legal advice and has not been reviewed by a lawyer.
 
 These terms apply to your use of searangebio-timebilling (the "Software"), a free, open-source time-tracking and invoicing application published by 4444 Enterprises, LLC (dba Sea Range Bio) (the "Author") under the MIT License. By ticking "I agree" and continuing, you accept these terms. If you do not agree, do not use the Software.
 

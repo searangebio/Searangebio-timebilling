@@ -1,6 +1,6 @@
 # searangebio-timebilling
 
-> Free, open-source, self-hosted time tracking and invoicing for independent consultants and small studios. Provided as is, with no warranty. Read [TERMS.md](TERMS.md) (a draft) before use.
+> Free, open-source, self-hosted time tracking and invoicing for independent consultants and small studios. Provided as is, with no warranty. Read [TERMS.md](TERMS.md) before use.
 
 Track hours with a timer or manual entries, set up retainers and per-project rates, turn billable time into invoices (print or PDF), record payments, and keep an audit trail. Your data lives in a SQLite database on a small server **you** control, with nightly encrypted backups to **your** Google Drive.
 
@@ -21,11 +21,11 @@ Track hours with a timer or manual entries, set up retainers and per-project rat
 | --- | --- | --- |
 | ![Terms](docs/screenshots/01-terms.png) | ![Clients](docs/screenshots/03-clients-total.png) | ![Invoice](docs/screenshots/04-invoice.png) |
 
-Screenshots use fake sample data (Acme Labs, Globex Bio, Initech Ltd). Regenerate them with `python tools/screenshots.py`.
+Screenshots use fake sample data (Acme Labs, Globex Bio, Initech Ltd). Regenerate them with `.venv/bin/python tools/screenshots.py` (see Development).
 
 ## Set it up with Grok Bot
 
-Not a developer? You can have an AI assistant such as Grok Bot do the setup with you. Copy the prompt below into a chat, fill in your sign-in email (and the repository URL once it is published), and it will walk you through each step. It will ask you to approve anything that signs in, costs money, or goes live.
+Not a developer? You can have an AI assistant such as Grok Bot do the setup with you. Copy the prompt below into a chat, fill in your sign-in email, and it will walk you through each step. It will ask you to approve anything that signs in, costs money, or goes live.
 
 ```text
 Help me self-host searangebio-timebilling, a free open-source time-tracking and invoicing app.
@@ -51,13 +51,28 @@ You need: a terminal, Python 3.11+, a Google account, and (to deploy) a [Fly.io]
 
 ```bash
 git clone https://github.com/searangebio/Searangebio-timebilling.git searangebio-timebilling && cd searangebio-timebilling
-python -m venv .venv && .venv/bin/pip install -r requirements.txt
-cp .env.example .env            # edit: SECRET_KEY, GOOGLE_CLIENT_ID/SECRET, ALLOWED_EMAILS, COOKIE_SECURE=0
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # "python" works too on systems where it points to Python 3
+cp .env.example .env
+```
+
+Now edit `.env`. These values are needed before anyone can sign in:
+
+| Setting | What to put |
+| --- | --- |
+| `SECRET_KEY` | A random string. Generate one with `python3 -c "import secrets;print(secrets.token_hex(32))"` |
+| `BACKUP_KEY` | Encrypts backups. Generate one with `python3 -c "import os,base64;print(base64.b64encode(os.urandom(32)).decode())"` and keep a copy in a password manager (lose it and backups are unreadable). Leave it empty to run without backups. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From your own Google OAuth client (see below). Until these are set, "Sign in with Google" ends at a Google "invalid_client" error. |
+| `ALLOWED_EMAILS` | The Google account email(s) allowed to sign in. |
+| `BASE_URL`, `COOKIE_SECURE` | Leave as `http://localhost:8080` and `0` for local http. |
+
+Then start it:
+
+```bash
 set -a; . ./.env; set +a
 .venv/bin/gunicorn --bind 127.0.0.1:8080 wsgi:app
 ```
 
-Open <http://localhost:8080>. For local http, set `COOKIE_SECURE=0` and add `http://localhost:8080/auth/callback` as an authorized redirect URI in Google (below). Google sign-in is required; there is no password login.
+Open <http://localhost:8080>. **Google sign-in is the only way in (there is no password login), so you need your own Google OAuth client first.** Creating one is free; sign-in needs no billing account. In the [Google Cloud Console](https://console.cloud.google.com/) go to *APIs & Services -> Credentials -> Create credentials -> OAuth client ID -> Web application*, and add `http://localhost:8080/auth/callback` (your `BASE_URL` plus `/auth/callback`) as an authorized redirect URI. Full steps are in the next section.
 
 ### Google OAuth setup
 
@@ -144,10 +159,10 @@ Google Drive backups use your own Drive storage (a few MB). You can also run it 
 ## Development
 
 ```bash
-python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt   # includes pytest and Playwright; install it before running anything below
 .venv/bin/pytest -q                                # Google, Drive and Mercury are mocked
-.venv/bin/python tests_e2e/e2e_browser.py          # optional browser test, needs Chrome
-.venv/bin/python tools/screenshots.py              # regenerate docs/screenshots with fake data
+.venv/bin/python tests_e2e/e2e_browser.py          # optional browser test, needs Google Chrome installed
+.venv/bin/python tools/screenshots.py              # regenerate docs/screenshots with fake data (needs Chrome)
 python tools/build_frontend.py                     # after editing frontend/source-v3.html
 ```
 
@@ -159,4 +174,4 @@ Tests use synthetic data only (`tests/fixtures/sample-backup.json`, generated by
 
 ## Disclaimer and license
 
-Code: [MIT License](LICENSE). Use of the software is also subject to the draft [TERMS.md](TERMS.md): provided as is, not legal, tax or accounting advice, and not affiliated with or endorsed by Mercury, Google, or Fly.io.
+Code: [MIT License](LICENSE). Use of the software is also subject to the [TERMS.md](TERMS.md): provided as is, not legal, tax or accounting advice, and not affiliated with or endorsed by Mercury, Google, or Fly.io.

@@ -148,7 +148,13 @@
   function setState(s) { state = s; badge(); }
   function badge() {
     let b = document.getElementById('timebilling-badge');
-    if (!b) { if (!document.body) return; b = document.createElement('a'); b.id = 'timebilling-badge'; b.href = '/admin'; b.setAttribute('style', 'position:fixed;left:10px;bottom:10px;z-index:9999;font:12px system-ui,sans-serif;padding:5px 10px;border-radius:999px;text-decoration:none;box-shadow:0 1px 4px #0003'); document.body.appendChild(b); }
+    if (!b) { if (!document.body) return; b = document.createElement('a'); b.id = 'timebilling-badge'; b.href = '/admin'; }
+    // Normal and warning states sit in the page footer so they never cover content; urgent states (offline, signed out) float so they are seen.
+    const slot = document.getElementById('tb-badge-slot'), urgent = state === 'signedout' || state === 'offline' || !slot;
+    const base = 'font:12px system-ui,sans-serif;padding:5px 10px;border-radius:999px;text-decoration:none;box-shadow:0 1px 4px #0003;';
+    b.setAttribute('style', base + (urgent ? 'position:fixed;left:10px;bottom:10px;z-index:9999' : 'display:inline-block'));
+    const parent = urgent ? document.body : slot;
+    if (b.parentNode !== parent) parent.appendChild(b);
     const n = queue.length;
     const [txt, bg] = state === 'signedout' ? ['Signed out: ' + n + ' change(s) kept on this device. Tap to sign in', '#a33']
       : state === 'offline' ? ['Offline' + (n ? ': ' + n + ' change(s) waiting' : ''), '#b7791f']

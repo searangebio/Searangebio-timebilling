@@ -107,7 +107,7 @@
       "id": "r1",
       "clientId": "c1",
       "name": "Monthly retainer",
-      "amount": 5000,
+      "fee": 5000,
       "hours": 10,
       "startMonth": "2026-09",
       "active": true

@@ -2,6 +2,7 @@ import base64
 import hashlib
 import hmac
 import json
+import re
 import os
 import secrets
 import threading
@@ -222,8 +223,17 @@ def create_app(cfg=None, oidc=None, drive_factory=None, mercury_client=None, mer
 
     # ------------------------------------------------ terms (click-through)
     @app.get("/terms.md")
-    def terms_raw():
-        return Response(terms_mod.load_terms(), mimetype="text/markdown; charset=utf-8")
+    def terms_public():
+        """Public, formatted copy of TERMS.md (the URL stays /terms.md). ?raw=1 returns the Markdown source."""
+        text = terms_mod.load_terms()
+        if request.args.get("raw"):
+            return Response(text, mimetype="text/markdown; charset=utf-8")
+        return Response(TERMS_PUBLIC_HTML.replace("{{terms}}", terms_mod.render_html(text)), mimetype="text/html")
+
+    @app.get("/favicon.ico")
+    def favicon():
+        r = send_from_directory(STATIC, "favicon.ico", max_age=86400)
+        return r
 
     @app.get("/terms")
     @login_required(api=False, needs_terms=False)
@@ -244,7 +254,7 @@ def create_app(cfg=None, oidc=None, drive_factory=None, mercury_client=None, mer
 
     @app.get("/static/<path:p>")
     def static_files(p):
-        if p not in ("sync.js", "sw.js", "manifest.webmanifest", "icon.svg"):
+        if p not in ("sync.js", "sw.js", "icon.svg"):
             abort(404)
         return send_from_directory(STATIC, p, max_age=0)
 
@@ -348,7 +358,10 @@ def create_app(cfg=None, oidc=None, drive_factory=None, mercury_client=None, mer
     @app.get("/admin")
     @login_required(api=False)
     def admin():
-        return Response(ADMIN_HTML.replace("{{csrf}}", session["csrf"]).replace("{{msg}}", _esc(request.args.get("m", ""))),
+        page = ADMIN_HTML
+        if not mercury_on():  # nothing Mercury-related is shown unless Mercury is configured
+            page = re.sub(r"<!--MERCURY-->.*?<!--/MERCURY-->", "", page, flags=re.S)
+        return Response(page.replace("{{csrf}}", session["csrf"]).replace("{{msg}}", _esc(request.args.get("m", ""))),
                         mimetype="text/html")
 
     @app.get("/admin/drive/connect")
@@ -451,16 +464,16 @@ def _esc(s):
 
 
 LOGIN_HTML = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sign in · searangebio-timebilling</title><style>body{font-family:system-ui,sans-serif;background:#f5f6f8;color:#1e2430;display:grid;place-items:center;min-height:100vh;margin:0}
+<title>Sign in · searangebio-timebilling</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="/static/icon.svg"><style>body{font-family:system-ui,sans-serif;background:#f5f6f8;color:#1e2430;display:grid;place-items:center;min-height:100vh;margin:0}
 .c{background:#fff;padding:32px;border-radius:12px;box-shadow:0 2px 12px #0001;max-width:360px;text-align:center}a.b{display:inline-block;margin-top:16px;padding:12px 20px;background:#3b5bdb;color:#fff;border-radius:8px;text-decoration:none}.m{color:#a33;margin-top:12px}.s{font-size:12px;color:#5b6575;margin-top:16px}.s a{color:#5b6575}</style></head>
 <body><div class="c"><h2>searangebio-timebilling</h2><p>Private. Sign in with an allowed Google account.</p>
 <a class="b" href="/auth/google">Sign in with Google</a><div class="m">{{msg}}</div><div class="s">You will be asked to accept the <a href="/terms.md">terms</a> on first sign-in.</div></div></body></html>"""
 
 TERMS_HTML = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Terms · searangebio-timebilling</title><style>body{font-family:system-ui,sans-serif;background:#f5f6f8;color:#1e2430;margin:0;padding:24px 12px}
+<title>Terms · searangebio-timebilling</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="/static/icon.svg"><style>body{font-family:system-ui,sans-serif;background:#f5f6f8;color:#1e2430;margin:0;padding:24px 12px}
 .c{background:#fff;max-width:760px;margin:0 auto;padding:24px 28px;border-radius:12px;box-shadow:0 2px 12px #0001}
 .t{max-height:52vh;overflow:auto;border:1px solid #d6dae1;border-radius:8px;padding:4px 18px;margin:12px 0;background:#fafbfc;font-size:14px;line-height:1.5}
-.t h2{font-size:18px}.t h3,.t h4{font-size:15px;margin-bottom:4px}.draft{background:#fff4d6;border:1px solid #e3c36b;padding:8px 12px;border-radius:6px;margin:12px 0;font-weight:600}
+.t h2{font-size:18px}.t h3,.t h4{font-size:15px;margin-bottom:4px}
 label{display:flex;gap:10px;align-items:flex-start;margin:14px 0}button{padding:10px 22px;border-radius:8px;border:0;background:#3b5bdb;color:#fff;font-size:15px;cursor:pointer}button:disabled{background:#a9b3d6;cursor:not-allowed}
 .m{color:#a33;margin:8px 0}.v{font-size:12px;color:#5b6575}a{color:#3b5bdb}</style></head><body><div class="c">
 <h1 style="margin-top:0">Before you start</h1><p>Please read and accept these terms to use searangebio-timebilling. <span class="v">Terms version {{version}}. Also available as <a href="/terms.md" target="_blank">TERMS.md</a>.</span></p>
@@ -471,21 +484,27 @@ label{display:flex;gap:10px;align-items:flex-start;margin:14px 0}button{padding:
 <script>var a=document.getElementById('agree'),g=document.getElementById('go');a.addEventListener('change',function(){g.disabled=!a.checked});</script>
 <form method="post" action="/logout" style="margin-top:16px"><button style="background:none;color:#5b6575;padding:0;text-decoration:underline">Decline and sign out</button></form></div></body></html>"""
 
+TERMS_PUBLIC_HTML = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Terms · searangebio-timebilling</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="/static/icon.svg"><style>body{font-family:system-ui,sans-serif;background:#f5f6f8;color:#1e2430;margin:0;padding:24px 12px}
+.c{background:#fff;max-width:760px;margin:0 auto;padding:12px 28px 24px;border-radius:12px;box-shadow:0 2px 12px #0001;line-height:1.55;font-size:15px}
+h2{font-size:22px}h3,h4{font-size:17px;margin-bottom:4px}a{color:#3b5bdb}</style></head><body><div class="c">{{terms}}
+<p><a href="/">Back to the app</a></p></div></body></html>"""
+
 ADMIN_HTML = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Admin · searangebio-timebilling</title><style>body{font-family:system-ui,sans-serif;max-width:860px;margin:24px auto;padding:0 16px;color:#1e2430}
+<title>Admin · searangebio-timebilling</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="/static/icon.svg"><style>body{font-family:system-ui,sans-serif;max-width:860px;margin:24px auto;padding:0 16px;color:#1e2430}
 button,a.b{padding:8px 14px;border-radius:6px;border:1px solid #1e2430;background:#fff;cursor:pointer;margin:4px 4px 4px 0;text-decoration:none;color:#1e2430;display:inline-block}
 pre{background:#f5f6f8;padding:12px;border-radius:6px;overflow:auto;font-size:12px}.m{color:#265;font-weight:600}</style></head><body>
 <p><a href="/">&larr; Back to the app</a></p><h1>Admin</h1><div class="m">{{msg}}</div>
 <h2>Status</h2><pre id="st">Loading…</pre>
 <h2>Backups (Google Drive)</h2>
 <a class="b" href="/admin/drive/connect">Connect Google Drive</a><button onclick="run('/api/admin/backup')">Back up now</button><button onclick="run('/api/admin/restore-test')">Run restore test now</button>
-<h2>Mercury</h2>
+<!--MERCURY--><h2>Mercury</h2>
 <p>Sync reads invoice payment status from Mercury. <b>Push to Mercury (draft)</b> on an invoice creates it in Mercury without emailing it (Mercury's "DontSend"); it is off unless MERCURY_WRITE_ENABLED is set.</p>
-<button onclick="run('/api/mercury/sync')">Sync from Mercury</button>
-<h2>Import a backup file</h2><p>Use the JSON from the single-file app's <i>Settings → Save backup file</i>. It is loaded unchanged.</p>
+<button onclick="run('/api/mercury/sync')">Sync from Mercury</button><!--/MERCURY-->
+<h2>Import a backup file</h2><p>Use a backup JSON exported from this app (<i>Settings → Save backup file</i>, or the export link below). It is loaded unchanged.</p>
 <input type="file" id="f" accept=".json,application/json"> <label><input type="radio" name="m" value="replace" checked> Replace</label> <label><input type="radio" name="m" value="merge"> Merge</label>
 <button onclick="imp()">Import</button>
-<h2>Export</h2><a class="b" href="/api/export">Download backup file (same format as the app)</a>
+<h2>Export</h2><a class="b" href="/api/export">Download backup file (JSON)</a>
 <h2>Recent changes</h2><pre id="h"></pre>
 <form method="post" action="/logout"><button>Sign out</button></form>
 <script>

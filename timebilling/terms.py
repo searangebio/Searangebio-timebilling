@@ -10,7 +10,7 @@ def load_terms():
     for p in _PATHS:
         if os.path.exists(p):
             return open(p, encoding="utf-8").read()
-    return "> **Draft, have counsel review before publishing.**\n\n**Terms version:** missing\n\nTERMS.md was not found."
+    return "**Terms version:** missing\n\nTERMS.md was not found."
 
 
 def terms_version(text=None):
@@ -47,7 +47,7 @@ def render_html(md):
             out.append(f"<h{n + 1}>" + _inline(t.lstrip("#").strip()) + f"</h{n + 1}>")
         elif t.startswith(">"):
             flush()
-            out.append('<div class="draft">' + _inline(t.lstrip("> ").strip()) + "</div>")
+            out.append("<blockquote>" + _inline(t.lstrip("> ").strip()) + "</blockquote>")
         elif t.startswith("- "):
             if para:
                 flush()

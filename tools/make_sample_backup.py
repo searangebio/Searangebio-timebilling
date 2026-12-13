@@ -4,7 +4,7 @@ random.seed(7)
 clients = [{"id": f"c{i}", "name": n, "rate": r, "currency": cur, "email": f"billing@{n.split()[0].lower()}.example", "terms": 15}
            for i, (n, r, cur) in enumerate([("Acme Labs", 250, "USD"), ("Globex Bio", 300, "USD"), ("Initech Ltd", 200, "GBP"), ("Umbrella Ré Co", 0, "USD")], 1)]
 projects = [{"id": f"p{i}", "clientId": c["id"], "name": f"Project {i} – advisory", "rate": None if i % 2 else 275, "billable": True, "retainerId": "r1" if i == 1 else ""} for i, c in enumerate(clients * 2, 1)]
-retainers = [{"id": "r1", "clientId": "c1", "name": "Monthly retainer", "amount": 5000, "hours": 10, "startMonth": "2026-09", "active": True}]
+retainers = [{"id": "r1", "clientId": "c1", "name": "Monthly retainer", "fee": 5000, "hours": 10, "startMonth": "2026-09", "active": True}]
 entries = []
 for i in range(60):
     p = projects[i % len(projects)]
