@@ -436,7 +436,8 @@ def create_app(cfg=None, oidc=None, drive_factory=None, mercury_client=None, mer
                 try:
                     fn(con, cfg, make_drive())
                 except Exception as e:
-                    app.logger.error("%s failed: %s", kind, e)
+                    # a fresh install has no Drive yet: say so plainly instead of logging an error
+                    (app.logger.warning if "not connected" in str(e) else app.logger.error)("%s skipped or failed: %s", kind, e)
                 did.append(kind)
         if mercury.sync_due(con, cfg, local_now):
             try:
