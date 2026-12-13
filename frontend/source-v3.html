@@ -1,0 +1,1912 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>searangebio-timebilling</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Public+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a ledger-style workspace. Slim header with wordmark and month switch, scrolling tab bar, then a main column with a side rail of monthly limits on wide screens. */
+:root {
+  --bg: #f5f6f8;
+  --surface: #FFFFFF;
+  --surface-2: #eceef2;
+  --line: #d6dae1;
+  --ink: #1e2430;
+  --muted: #5b6575;
+  --accent: #3b5bdb;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #e3e8fb;
+  --ok: #2B7A4B;
+  --ok-soft: #DDEFE4;
+  --warn: #9A5B00;
+  --warn-soft: #F8EAC9;
+  --bad: #B0332A;
+  --bad-soft: #F6DAD6;
+  --f-display: "Familjen Grotesk", "Public Sans", system-ui, sans-serif;
+  --f-body: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10131a; --surface: #171b24; --surface-2: #1f2530; --line: #2e3644;
+    --ink: #e6e9ef; --muted: #98a2b3; --accent: #7c93f5; --accent-ink: #0b1030; --accent-soft: #212c55;
+    --ok: #5DC18A; --ok-soft: #173A29; --warn: #E3A545; --warn-soft: #3F3014; --bad: #F2867B; --bad-soft: #432420;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #10131a; --surface: #171b24; --surface-2: #1f2530; --line: #2e3644;
+  --ink: #e6e9ef; --muted: #98a2b3; --accent: #7c93f5; --accent-ink: #0b1030; --accent-soft: #212c55;
+  --ok: #5DC18A; --ok-soft: #173A29; --warn: #E3A545; --warn-soft: #3F3014; --bad: #F2867B; --bad-soft: #432420;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 14px; line-height: 1.45; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 18px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--f-display); font-weight: 600; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+h2 { font-size: 20px; } h3 { font-size: 15px; }
+.num, td.num, .mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.eyebrow { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+
+/* header */
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.appfoot { margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); display: flex; gap: 14px; flex-wrap: wrap; }
+.appfoot a { color: var(--muted); }
+.mark { width: 30px; height: 30px; flex: none; }
+.brand b { font-family: var(--f-display); font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
+.brand span { display: block; font-size: 11px; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
+.monthnav { display: flex; align-items: center; gap: 4px; }
+.monthnav .label { min-width: 132px; text-align: center; font-family: var(--f-display); font-weight: 600; font-size: 15px; }
+
+/* tabs */
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); overflow-x: auto; margin-bottom: 18px; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { appearance: none; background: none; border: 0; border-bottom: 2px solid transparent; padding: 9px 13px; font: 500 14px var(--f-body); color: var(--muted); cursor: pointer; white-space: nowrap; margin-bottom: -1px; }
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+.tab .count { font-family: var(--f-mono); font-size: 11px; background: var(--surface-2); border-radius: 9px; padding: 1px 6px; margin-left: 5px; }
+
+/* buttons + inputs */
+button { font-family: inherit; }
+.btn { appearance: none; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 6px; padding: 7px 12px; font: 500 13px var(--f-body); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.danger { color: var(--bad); }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.btn.ghost:hover { color: var(--ink); background: var(--surface-2); }
+.btn.sm { padding: 4px 8px; font-size: 12px; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+label.f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); min-width: 0; }
+label.f.check { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; color: var(--ink); font-size: 13px; }
+input, select, textarea { font: 400 14px var(--f-body); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; width: 100%; min-width: 0; }
+input[type="checkbox"] { width: auto; accent-color: var(--accent); }
+textarea { resize: vertical; min-height: 56px; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.grid.two { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row.between { justify-content: space-between; }
+.spacer { flex: 1; }
+
+/* panels */
+.layout { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .layout.rail { grid-template-columns: minmax(0, 1fr) 320px; } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.panel > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.panel .body { padding: 14px; }
+.stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+/* timer */
+.timer { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 700px) { .timer { grid-template-columns: 1.2fr 1fr auto; } }
+.clock { font-family: var(--f-mono); font-size: 34px; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.clock.live { color: var(--accent); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 6px; animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
+
+/* tables */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th { text-align: left; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 8px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th.r, td.r { text-align: right; }
+td.actions { text-align: right; white-space: nowrap; }
+tr.total td { font-weight: 600; background: var(--surface-2); border-top: 1px solid var(--ink); }
+.empty { padding: 28px 16px; text-align: center; color: var(--muted); }
+.empty b { display: block; color: var(--ink); font-family: var(--f-display); font-size: 16px; margin-bottom: 4px; }
+
+/* day strip */
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.daybtn { appearance: none; border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 7px 4px; cursor: pointer; text-align: center; color: var(--ink); }
+.daybtn small { display: block; color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
+.daybtn b { display: block; font-family: var(--f-mono); font-weight: 500; font-size: 13px; }
+.daybtn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.daybtn.today small { color: var(--accent); font-weight: 700; }
+
+/* meters + pills */
+.meter { height: 8px; background: var(--surface-2); border-radius: 4px; overflow: hidden; position: relative; }
+.meter i { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 4px; }
+.meter.warn i { background: var(--warn); }
+.meter.bad i { background: var(--bad); }
+.limit { display: flex; flex-direction: column; gap: 5px; padding: 11px 14px; border-bottom: 1px solid var(--line); }
+.limit:last-child { border-bottom: 0; }
+.limit .l1 { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.limit .l1 b { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.pill { display: inline-block; font-size: 11px; font-weight: 600; border-radius: 10px; padding: 1px 8px; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+.pill.acc { background: var(--accent-soft); color: var(--accent); }
+.kpis { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 11px 14px; }
+.kpi .v { font-family: var(--f-mono); font-size: 22px; font-weight: 500; margin-top: 2px; }
+
+/* modal + toast */
+.scrim { position: fixed; inset: 0; background: rgba(10, 12, 18, .55); display: flex; align-items: flex-start; justify-content: center; padding: 28px 12px; overflow-y: auto; z-index: 20; }
+.modal { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; width: 100%; max-width: 560px; box-shadow: 0 18px 50px rgba(0,0,0,.3); }
+.modal.wide { max-width: 800px; }
+.modal > header { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.modal .body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.modal > footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 8px; font-size: 13px; z-index: 30; max-width: calc(100% - 32px); }
+.banner { background: var(--warn-soft); color: var(--warn); border: 1px solid var(--line); border-radius: 8px; padding: 9px 14px; font-size: 13px; margin-bottom: 14px; }
+.banner.ex { background: var(--accent-soft); color: var(--accent); }
+.banner.bad { background: var(--bad-soft); color: var(--bad); }
+.banner .row > span:first-child { flex: 1 1 260px; }
+input[type="radio"] { width: auto; accent-color: var(--accent); }
+textarea.mono { font-family: var(--f-mono); font-size: 12px; }
+#bk { white-space: nowrap; }
+#bk.warn { color: var(--warn); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border-top: 1px solid var(--line); }
+dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
+dl.facts dt { color: var(--muted); } dl.facts dd { margin: 0; }
+
+/* invoice paper */
+.paper { background: #fff; color: #1e2430; border: 1px solid var(--line); border-radius: 4px; padding: 28px 30px; font-size: 13px; }
+.paper h2 { font-size: 26px; letter-spacing: .02em; }
+.paper table th { color: #5b6575; border-bottom: 2px solid #1e2430; }
+.paper table td { border-bottom: 1px solid #dde0e6; }
+.paper .meta { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin: 18px 0; }
+.paper .tot { margin-left: auto; width: min(100%, 280px); margin-top: 12px; }
+.paper .tot div { display: flex; justify-content: space-between; padding: 4px 0; }
+.paper .tot .grand { border-top: 2px solid #1e2430; font-weight: 700; font-size: 16px; margin-top: 4px; padding-top: 8px; }
+.paper .pre { white-space: pre-wrap; }
+.hide-sm { display: none; }
+@media (min-width: 700px) { .hide-sm { display: table-cell; } }
+.det td { padding: 4px 0 8px; }
+.paper table.entries { margin: 2px 0 8px; }
+.paper table.entries th { font-size: 10px; padding: 6px 10px; border-bottom: 1px solid #1e2430; }
+.paper table.entries td { padding: 5px 10px; border-bottom: 1px solid #e9ebef; color: var(--muted); font-size: 12px; }
+.paper table.entries th:nth-child(1), .paper table.entries td:nth-child(1) { width: 7.6em; white-space: nowrap; }
+.paper table.entries th:nth-child(2), .paper table.entries td:nth-child(2) { width: 4.2em; white-space: nowrap; }
+.paper table.entries thead { display: table-header-group; }
+.paper table.entries tr { break-inside: avoid; page-break-inside: avoid; }
+/* v3 */
+.seg { display: inline-flex; margin-left: 6px; }
+.seg .btn { border-radius: 0; } .seg .btn:first-child { border-radius: 6px 0 0 6px; } .seg .btn:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
+.seg .btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.dateinp { width: auto; padding: 3px 6px; font-size: 12px; }
+.filters { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.filters .grow { grid-column: 1 / -1; }
+@media (min-width: 900px) { .filters { grid-template-columns: 2fr 1.2fr 1.4fr 1fr 1fr auto; } .filters .grow { grid-column: auto; } }
+.sortbtn { appearance: none; background: none; border: 0; padding: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
+.sortbtn:hover { color: var(--ink); }
+td.nowrap { white-space: nowrap; }
+.note { overflow-wrap: anywhere; max-width: 70ch; }
+.show-sm { display: inline; } @media (min-width: 700px) { .show-sm { display: none; } }
+ul.checks { list-style: none; margin: 0; padding: 0; }
+ul.checks li { display: flex; flex-direction: column; gap: 5px; padding: 11px 14px; border-bottom: 1px solid var(--line); border-left: 3px solid transparent; }
+ul.checks li:last-child { border-bottom: 0; }
+ul.checks li.bad { border-left-color: var(--bad); } ul.checks li.warn { border-left-color: var(--warn); }
+@media (max-width: 699px) {
+  td, th { padding: 8px 7px; }
+  .kpi .v { font-size: 18px; }
+  .brand b { font-size: 16px; }
+  .monthnav .label { min-width: 110px; }
+  .panel > header { padding: 10px 12px; }
+  .seg { margin-left: 0; }
+}
+</style>
+<div class="wrap">
+  <div class="top">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="var(--accent)"/><circle cx="16" cy="16" r="8.5" fill="none" stroke="var(--accent-ink)" stroke-width="2"/><path d="M16 11v5.5l3.5 2" fill="none" stroke="var(--accent-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div><b id="brandname">My Business</b><span>Time &amp; invoicing</span></div>
+    </div>
+    <button class="btn ghost sm" id="bk" data-act="export-all" title="Download a backup of all your data"></button>
+    <div class="monthnav">
+      <button class="btn ghost sm" id="mprev" aria-label="Previous month">&#8249;</button>
+      <div class="label" id="mlabel"></div>
+      <button class="btn ghost sm" id="mnext" aria-label="Next month">&#8250;</button>
+      <button class="btn sm" id="mnow">This month</button>
+    </div>
+  </div>
+  <div id="notice"></div>
+  <nav class="tabs" role="tablist" id="tabs" aria-label="Sections"></nav>
+  <main id="view"></main>
+  <footer class="appfoot" id="appfoot"></footer>
+</div>
+<div id="modal-root"></div>
+<input type="file" id="file-in" accept=".json,application/json" hidden>
+<div id="toast-root" aria-live="polite"></div>
+<script>
+(function(){
+'use strict';
+/* ---------- helpers ---------- */
+const $ = (s, r) => (r || document).querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const today = () => ymd(new Date());
+const parseYmd = s => { const a = s.split('-').map(Number); return new Date(a[0], a[1] - 1, a[2]); };
+const monthKey = s => String(s).slice(0, 7);
+const addDays = (s, n) => { const d = parseYmd(s); d.setDate(d.getDate() + n); return ymd(d); };
+const shiftMonth = (k, n) => { const a = k.split('-').map(Number); const d = new Date(a[0], a[1] - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
+const monthLabel = k => { const a = k.split('-').map(Number); return new Date(a[0], a[1] - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }); };
+const monthEnd = k => { const a = k.split('-').map(Number); return ymd(new Date(a[0], a[1], 0)); };
+const fmtDate = s => s ? parseYmd(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+const fmtDay = s => parseYmd(s).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
+const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+const sum = a => a.reduce((t, x) => t + x, 0);
+const SYM = { USD: '$', GBP: '\u00a3', EUR: '\u20ac', CAD: 'CA$', AUD: 'A$' };
+const money = (n, cur) => (n < 0 ? '-' : '') + (SYM[cur || 'USD'] || (cur + ' ')) + Math.abs(r2(n)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const moneyMap = m => { const k = Object.keys(m).filter(c => Math.abs(m[c]) > 0.004); return k.length ? k.map(c => money(m[c], c)).join(' + ') : money(0); };
+const fmtH = h => r2(h).toFixed(2);
+const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 3600) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60); };
+function parseHours(v) {
+  v = String(v == null ? '' : v).trim();
+  if (!v) return 0;
+  if (v.indexOf(':') > -1) { const p = v.split(':'); return r2(num(p[0]) + num(p[1]) / 60); }
+  return r2(num(v));
+}
+const byId = (list, id) => list.find(x => x.id === id);
+const netFactor = p => 1 - Math.min(100, Math.max(0, num(p.discountPct))) / 100;
+const curOf = cid => { const c = byId(S.clients, cid); return (c && c.currency) || 'USD'; };
+
+/* ---------- state ---------- */
+let editId = null; // draft invoice currently being edited: its time, fees and carried balances count as available again
+const S = { clients: [], projects: [], retainers: [], entries: [], invoices: [], meta: [] };
+const CFG = window.TB_CONFIG || {};
+const MERCURY_ON = !!CFG.mercury;
+const TIP_URL = /^https:\/\//i.test(CFG.tipJarUrl || '') ? CFG.tipJarUrl : '';
+const DEFAULTS = { id: 'settings', bizName: 'My Business', email: '', address: '', rate: 0, terms: 15, taxRate: 0, warnPct: 80, prefix: 'INV-', payInfo: '', footer: 'Thank you for your business. Questions about this invoice? Reply to the email it came with.' };
+let db = null, backend = 'local', ready = false, storeError = '', storeErrKind = '';
+const UI = { tab: 'time', month: today().slice(0, 7), day: today(), persist: undefined, tview: 'day', tf: { range: 'month', sort: 'date', dir: -1 }, tids: null };
+try { if (localStorage.getItem('tbl.tview') === 'list') UI.tview = 'list'; } catch (e) { }
+try { const t = localStorage.getItem('tbl.tab'); if (t) UI.tab = t; } catch (e) { }
+
+const settings = () => Object.assign({}, DEFAULTS, byId(S.meta, 'settings') || {});
+const timer = () => byId(S.meta, 'timer');
+
+function saveLocal() {
+  const body = JSON.stringify(S);
+  let ok = lsSet(LKEY, body);
+  if (!ok) { const ks = snapKeys(); while (!ok && ks.length) { lsDel(ks.shift()); ok = lsSet(LKEY, body); } } // drop old safety copies before ever losing live data
+  if (!ok) {
+    if (storeErrKind !== 'local') toast('Your last change could not be saved in this browser.');
+    storeError = 'This browser refused to save your latest changes (storage is full or blocked). Download a backup now so nothing is lost, then free up space or use another browser.'; storeErrKind = 'local';
+    if (ready) renderNotice();
+    return false;
+  }
+  if (storeErrKind === 'local') { storeError = ''; storeErrKind = ''; }
+  dailySnapshot();
+  return true;
+}
+function loadLocal() {
+  const raw = lsGet(LKEY);
+  if (raw == null && SEED) {
+    try { const p = parseBackup(JSON.stringify(SEED)); for (const k in S) S[k] = p.data[k] || []; if (lsSet(LKEY, JSON.stringify(S))) { lsSet('tbl.seeded', String(Date.now())); lsSet('tbl.seedBanner', '1'); } } catch (e) { storeError = 'The data bundled in this file could not be read: ' + e.message; storeErrKind = 'load'; }
+    return;
+  }
+  if (raw == null) { if (!lsSet('tbl.probe', '1')) { storeError = 'This browser is blocking storage, so nothing you enter will be kept after you close the page. Allow site data or use another browser.'; storeErrKind = 'local'; } else lsDel('tbl.probe'); return; }
+  try { const d = JSON.parse(raw); for (const k in S) if (Array.isArray(d[k])) S[k] = d[k]; }
+  catch (e) { lsSet('tbl.corrupt.' + Date.now(), raw); storeError = 'Your saved data could not be read. The raw copy was kept; restore a safety copy or a backup from Settings → Your data.'; storeErrKind = 'load'; }
+}
+function dbFail(e) {
+  storeError = (e && e.message) || 'Could not save';
+  toast(e && e.code === 'invalid_argument' ? 'You have view-only access, so changes were not saved.' : 'Save failed: ' + storeError);
+}
+async function put(coll, obj) {
+  const list = S[coll], i = list.findIndex(x => x.id === obj.id);
+  if (i < 0) list.push(obj); else list[i] = obj;
+  if (db) {
+    const body = Object.assign({}, obj); delete body.id;
+    try { await db.collection(coll).doc(obj.id).set(body); } catch (e) { dbFail(e); }
+  } else saveLocal();
+  render();
+}
+async function del(coll, id) {
+  S[coll] = S[coll].filter(x => x.id !== id);
+  if (db) { try { await db.collection(coll).doc(id).delete(); } catch (e) { dbFail(e); } } else saveLocal();
+  render();
+}
+
+/* ---------- billing logic ---------- */
+function resolveRate(p) {
+  const c = byId(S.clients, p.clientId);
+  return num(p.rate) || num(c && c.rate) || num(settings().rate) || 0;
+}
+function retainerActive(r, month) {
+  return r.active !== false && (!r.startMonth || r.startMonth <= month) && (!r.endMonth || month <= r.endMonth);
+}
+function activeRetainerFor(p, month) {
+  if (!p.retainerId) return null;
+  const r = byId(S.retainers, p.retainerId);
+  return r && retainerActive(r, month) ? r : null;
+}
+function projectMonth(p, month) {
+  const es = S.entries.filter(e => e.projectId === p.id && monthKey(e.date) === month);
+  const hours = sum(es.map(e => num(e.hours)));
+  const billableHrs = sum(es.filter(e => e.billable !== false).map(e => num(e.hours)));
+  const limit = num(p.monthlyLimit);
+  const pct = limit > 0 ? hours / limit : 0;
+  const warnAt = settings().warnPct / 100;
+  const status = limit <= 0 ? 'none' : pct > 1 ? 'bad' : pct >= warnAt ? 'warn' : 'ok';
+  return { hours: r2(hours), billableHrs: r2(billableHrs), limit, pct, status, remaining: limit > 0 ? r2(limit - hours) : null };
+}
+function retainerMonth(r, month) {
+  const linked = S.projects.filter(p => p.retainerId === r.id);
+  const es = S.entries.filter(e => linked.some(p => p.id === e.projectId) && monthKey(e.date) === month && e.billable !== false);
+  const used = r2(sum(es.map(e => num(e.hours))));
+  const inc = num(r.hours);
+  const lines = S.invoices.filter(i => i.status !== 'void' && i.id !== editId).flatMap(i => i.lines || []).filter(l => l.retainerId === r.id && l.month === month);
+  const feeBilled = lines.some(l => l.type === 'retainer');
+  const hrsLines = r2(sum(lines.filter(l => l.type === 'rethours').map(l => num(l.qty)))), credLines = r2(sum(lines.filter(l => l.type === 'retcredit').map(l => num(l.qty))));
+  const overBilled = r2(sum(lines.filter(l => l.type === 'overage').map(l => num(l.qty))) + Math.max(0, hrsLines - credLines));
+  const over = inc > 0 ? r2(Math.max(0, used - inc)) : 0;
+  const itemised = lines.some(l => l.type === 'rethours');
+  return { used, inc, over, feeBilled, overBilled, itemised, pct: inc > 0 ? used / inc : 0, linked };
+}
+function overageRate(r) {
+  const c = byId(S.clients, r.clientId);
+  return num(r.overageRate) || num(c && c.rate) || num(settings().rate) || 0;
+}
+const entryDetail = e => ({ date: e.date, hours: r2(num(e.hours)), task: e.task || '', notes: e.notes || '' });
+const detailsOf = ids => S.entries.filter(e => ids.indexOf(e.id) > -1).sort((a, b) => a.date.localeCompare(b.date) || (a.created || 0) - (b.created || 0)).map(entryDetail);
+// mode: 'hourly' = time not covered by a retainer; 'retainer' = retainer fee, hours and credit only (retainers are invoiced separately)
+function buildInvoice(clientId, month, includeEarlier, withBalance, mode) {
+  const lines = [], entryIds = [], credits = [];
+  const projs = S.projects.filter(p => p.clientId === clientId);
+  const covered = new Set();
+  // retainers are invoiced separately: the 'retainer' invoice carries the fee only; the 'hourly' invoice itemises every hour worked
+  // on retainer projects and credits the hours the retainer already covers
+  for (const r of S.retainers.filter(x => x.clientId === clientId && retainerActive(x, month))) {
+    const m = retainerMonth(r, month);
+    m.linked.forEach(p => covered.add(p.id));
+    if (mode === 'retainer') {
+      if (!m.feeBilled && num(r.fee) > 0) lines.push({ type: 'retainer', retainerId: r.id, month, desc: r.name + ' \u2013 monthly retainer, ' + monthLabel(month) + (m.inc > 0 ? ' (' + m.inc + ' hrs included)' : ''), qty: 1, rate: num(r.fee), amount: r2(num(r.fee)) });
+      continue;
+    }
+    const rIds = S.entries.filter(e => m.linked.some(p => p.id === e.projectId) && monthKey(e.date) === month && e.billable !== false && (!e.invoiceId || e.invoiceId === editId)).map(e => e.id);
+    const rate = overageRate(r), rHrs = r2(sum(S.entries.filter(e => rIds.indexOf(e.id) > -1).map(e => num(e.hours))));
+    if (m.inc > 0 && rHrs > 0 && m.overBilled === 0 && !m.itemised) {
+      const cr = r2(Math.min(rHrs, m.inc));
+      lines.push({ type: 'rethours', retainerId: r.id, month, desc: r.name + ' \u2013 hours worked, ' + monthLabel(month), qty: rHrs, rate, amount: r2(rHrs * rate), details: detailsOf(rIds) });
+      credits.push({ type: 'retcredit', retainerId: r.id, month, desc: 'Credit \u2013 ' + fmtH(cr) + ' hours covered by the ' + monthLabel(month) + ' retainer (billed separately)', qty: cr, rate: -rate, amount: -r2(cr * rate) });
+    } else {
+      const over = r2(Math.max(0, m.over - m.overBilled));
+      if (over > 0) lines.push({ type: 'overage', retainerId: r.id, month, desc: r.name + ' \u2013 hours over ' + m.inc + ' included, ' + monthLabel(month), qty: over, rate, amount: r2(over * rate), details: detailsOf(rIds) });
+    }
+    rIds.forEach(id => entryIds.push(id));
+  }
+  const end = monthEnd(month);
+  for (const p of mode === 'retainer' ? [] : projs) {
+    // time in months covered by an active retainer is billed through the retainer; anything outside those months bills hourly
+    const es = S.entries.filter(e => e.projectId === p.id && e.billable !== false && (!e.invoiceId || e.invoiceId === editId) && !e.writtenOff && !activeRetainerFor(p, monthKey(e.date)) && (includeEarlier ? e.date <= end : monthKey(e.date) === month));
+    if (!es.length) continue;
+    const h = r2(sum(es.map(e => num(e.hours)))), rate = resolveRate(p);
+    const dates = es.map(e => e.date).sort();
+    const span = dates[0] === dates[dates.length - 1] ? fmtDate(dates[0]) : fmtDate(dates[0]) + ' – ' + fmtDate(dates[dates.length - 1]);
+    lines.push({ type: 'time', projectId: p.id, desc: p.name + ' – ' + span, qty: h, rate, amount: r2(h * rate), details: detailsOf(es.map(e => e.id)) });
+    if (num(p.discountPct) > 0) { const dp = Math.min(100, num(p.discountPct)), da = r2(h * rate * dp / 100); lines.push({ type: 'discount', projectId: p.id, desc: dp + '% discount' + (p.discountNote ? ' \u2013 ' + p.discountNote : '') + ' (' + p.name + ')', qty: 1, rate: -da, amount: -da }); }
+    es.forEach(e => entryIds.push(e.id));
+  }
+  credits.forEach(c => lines.push(c)); // retainer credits sit at the bottom, just above the total
+  if (withBalance) carryable(clientId).forEach(o => {
+    const bal = carryBal(o), part = paidAmt(o) > 0;
+    lines.push({ type: 'balance', sourceId: o.id, desc: 'Balance forward from ' + o.number + (part ? ' (' + money(num(o.total), curOf(clientId)) + ' billed, ' + money(paidAmt(o), curOf(clientId)) + ' received)' : ''), qty: 1, rate: bal, amount: bal });
+  });
+  return { lines, entryIds };
+}
+function totals(lines, taxRate) {
+  const subtotal = r2(sum(lines.map(l => r2(num(l.qty) * num(l.rate)))));
+  const taxable = r2(sum(lines.filter(l => l.type !== 'balance').map(l => r2(num(l.qty) * num(l.rate)))));
+  const tax = r2(taxable * num(taxRate) / 100);
+  return { subtotal, tax, total: r2(subtotal + tax) };
+}
+function nextInvoiceNumber() {
+  const pre = settings().prefix || '';
+  let max = 0;
+  S.invoices.forEach(i => { const m = String(i.number || '').match(/(\d+)$/); if (m) max = Math.max(max, parseInt(m[1], 10)); });
+  return pre + String(max + 1).padStart(4, '0');
+}
+const paidAmt = i => (i.payments && i.payments.length) ? r2(sum(i.payments.map(p => num(p.amount)))) : (i.status === 'paid' ? num(i.total) : 0);
+const balanceOf = i => (i.status === 'draft' || i.status === 'void' || i.carriedTo) ? 0 : Math.max(0, r2(num(i.total) - paidAmt(i)));
+function invStatus(i) {
+  if (i.status === 'draft' || i.status === 'void') return i.status;
+  if (i.carriedTo) return 'carried';
+  if (balanceOf(i) <= 0.004) return 'paid';
+  if (i.dueDate && i.dueDate < today()) return 'overdue';
+  return paidAmt(i) > 0 ? 'partial' : 'sent';
+}
+// sent invoices with money still owing that have not already been rolled onto a later invoice
+const carryBal = o => o.carriedTo && o.carriedTo === editId ? num(o.carriedAmount) : balanceOf(o);
+const carryable = clientId => S.invoices.filter(i => i.clientId === clientId && i.status === 'sent' && (!i.carriedTo || i.carriedTo === editId) && carryBal(i) > 0.004).sort((a, b) => String(a.number).localeCompare(String(b.number)));
+const outstandingBy = () => { const m = {}; S.invoices.forEach(i => { const b = balanceOf(i); if (b > 0.004) { const c = curOf(i.clientId); m[c] = r2((m[c] || 0) + b); } }); return m; };
+function unbilledAmount(clientId) {
+  // everything that would go on the next invoice: uninvoiced hourly time, plus the retainer fee and overage for the visible month
+  return totals(buildInvoice(clientId, UI.month, true, false, 'hourly').lines.concat(buildInvoice(clientId, UI.month, true, false, 'retainer').lines), 0).subtotal;
+}
+/* ---------- render shell ---------- */
+const TABS = [['time', 'Time'], ['reports', 'Reports'], ['invoices', 'Invoices'], ['clients', 'Clients'], ['projects', 'Projects'], ['retainers', 'Retainers'], ['setup', 'Settings']];
+const byName = (a, b) => String(a.name).localeCompare(String(b.name));
+const dirty = {};
+function clearDirty() { for (const k in dirty) delete dirty[k]; }
+function emptyState(title, text, btn) { return '<div class="empty"><b>' + esc(title) + '</b>' + esc(text) + (btn ? '<div style="margin-top:12px">' + btn + '</div>' : '') + '</div>'; }
+const pill = (t, c) => '<span class="pill ' + (c || '') + '">' + esc(t) + '</span>';
+const exPill = o => o && o.example ? ' ' + pill('Example', 'acc') : '';
+
+function render() {
+  if (!ready) return;
+  const view = $('#view');
+  const keep = {}, a = document.activeElement;
+  Object.keys(dirty).forEach(id => { const el = document.getElementById(id); if (el && view.contains(el)) keep[id] = el.type === 'checkbox' ? el.checked : el.value; });
+  const focusId = a && a.id && view.contains(a) ? a.id : null;
+  const sel = a && typeof a.selectionStart === 'number' ? [a.selectionStart, a.selectionEnd] : null;
+  $('#brandname').textContent = settings().bizName || 'My Business';
+  { const f = $('#appfoot'); if (f) f.innerHTML = '<span>searangebio-timebilling · free, open-source software, provided as is</span>' + (CFG.termsVersion ? '<a href="/terms.md" target="_blank" rel="noopener">Terms</a>' : '') + (TIP_URL ? '<a id="tip-link" href="' + esc(TIP_URL) + '" target="_blank" rel="noopener noreferrer">Support this project</a>' : ''); }
+  $('#mlabel').textContent = monthLabel(UI.month);
+  const bk = $('#bk'); if (bk) { bk.textContent = backupLabel(); bk.classList.toggle('warn', backupDue()); }
+  $('#tabs').innerHTML = TABS.map(t => {
+    const n = t[0] === 'invoices' ? S.invoices.filter(i => i.status === 'draft').length : 0;
+    return '<button class="tab" role="tab" data-act="tab" data-t="' + t[0] + '" aria-selected="' + (UI.tab === t[0]) + '">' + t[1] + (n ? '<span class="count">' + n + '</span>' : '') + '</button>';
+  }).join('');
+  renderNotice();
+  const fn = { time: renderTime, reports: renderReports, invoices: renderInvoices, clients: renderClients, projects: renderProjects, retainers: renderRetainers, setup: renderSetup }[UI.tab] || renderTime;
+  view.innerHTML = fn();
+  Object.keys(keep).forEach(id => { const el = document.getElementById(id); if (!el) return; if (el.type === 'checkbox') el.checked = keep[id]; else if (el.tagName !== 'SELECT' || [].some.call(el.options, o => o.value === keep[id])) el.value = keep[id]; });
+  if (focusId) { const el = document.getElementById(focusId); if (el) { el.focus(); if (sel && el.setSelectionRange) try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { } } }
+  tick();
+}
+function renderNotice() {
+  const n = $('#notice'), out = [];
+  if (SEED && lsGet('tbl.seedBanner')) out.push('<div class="banner ex"><div class="row between"><span><b>Your data was loaded from this file.</b> This copy of the app came with ' + esc(seedLabel()) + '. It is now saved in this browser, and from here on the browser copy is what you see; the bundled copy is never loaded again unless this browser’s data is empty. Download a backup to keep a file copy.</span><span class="row"><button class="btn sm" data-act="export-all">Download backup</button><button class="btn ghost sm" data-act="seed-ok">Got it</button></span></div></div>');
+  if (storeError) out.push('<div class="banner bad"><div class="row between"><span>' + esc(storeError) + '</span><button class="btn sm" data-act="export-all">Download backup</button></div></div>');
+  const hasEx = ['clients', 'projects', 'retainers', 'entries', 'invoices'].some(k => S[k].some(x => x.example));
+  const empty = !S.clients.length && !S.projects.length && !S.entries.length;
+  if (empty && !byId(S.meta, 'welcome')) {
+    out.push('<div class="banner ex"><div class="row between"><span><b>Start here.</b> Add a client, then a project, then log time. Or look around with sample data first.</span><span class="row"><button class="btn sm" data-act="load-examples">Load example data</button><button class="btn ghost sm" data-act="dismiss-welcome">Dismiss</button></span></div></div>');
+  } else if (hasEx) {
+    out.push('<div class="banner ex"><div class="row between"><span>Example data is loaded. Records marked Example are not real.</span><button class="btn sm" data-act="clear-examples">Clear example data</button></div></div>');
+  } else {
+    const later = lsGet('tbl.remindAfter');
+    if (!storeError && backupDue() && (!later || today() >= later)) { const d = daysSinceBackup(); out.push('<div class="banner"><div class="row between"><span>' + (d == null ? 'You have not downloaded a backup yet. A backup file keeps your records safe if this browser’s data is cleared.' : 'Your last backup was ' + d + ' days ago.') + '</span><span class="row"><button class="btn sm" data-act="export-all">Back up now</button><button class="btn ghost sm" data-act="remind-later">Later</button></span></div></div>'); }
+    const nm = nudgeMonth();
+    if (nm && lsGet('tbl.nudged') !== nm) { const rc = readyClients(nm); if (rc.length) out.push('<div class="banner ex"><div class="row between"><span><b>Month end.</b> ' + rc.length + ' client' + (rc.length > 1 ? 's have' : ' has') + ' work ready to invoice for ' + esc(monthLabel(nm)) + ': ' + esc(rc.map(c => c.name).join(', ')) + '.</span><span class="row"><button class="btn sm" data-act="nudge-go" data-m="' + nm + '">Review</button><button class="btn ghost sm" data-act="nudge-off" data-m="' + nm + '">Dismiss</button></span></div></div>'); }
+  }
+  n.innerHTML = out.join('');
+}
+
+/* ---------- time ---------- */
+function projOptions(sel) {
+  let h = '';
+  S.clients.slice().sort(byName).forEach(c => {
+    const ps = S.projects.filter(p => p.clientId === c.id && (p.active !== false || p.id === sel)).sort(byName);
+    if (ps.length) h += '<optgroup label="' + esc(c.name) + '">' + ps.map(p => '<option value="' + p.id + '"' + (p.id === sel ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</optgroup>';
+  });
+  return h;
+}
+const weekStart = d => addDays(d, -((parseYmd(d).getDay() + 6) % 7));
+function limitRow(title, sub, used, cap, status, badge) {
+  const pct = cap > 0 ? Math.min(100, used / cap * 100) : 0;
+  return '<div class="limit"><div class="l1"><b>' + esc(title) + '</b><span class="mono small">' + fmtH(used) + (cap > 0 ? ' / ' + fmtH(cap) : '') + ' h</span></div>' +
+    (cap > 0 ? '<div class="meter ' + (status === 'bad' ? 'bad' : status === 'warn' ? 'warn' : '') + '"><i style="width:' + pct + '%"></i></div>' : '') +
+    '<div class="row between small muted"><span>' + esc(sub) + '</span>' + (badge || '') + '</div></div>';
+}
+function renderRail() {
+  const m = UI.month; let rows = '';
+  S.retainers.filter(r => retainerActive(r, m) && byId(S.clients, r.clientId)).forEach(r => {
+    const x = retainerMonth(r, m), c = byId(S.clients, r.clientId);
+    if (x.inc > 0) {
+      const st = x.over > 0 ? 'bad' : x.pct >= settings().warnPct / 100 ? 'warn' : 'ok';
+      rows += limitRow(r.name, c.name + ' · retainer', x.used, x.inc, st, x.over > 0 ? pill(fmtH(x.over) + ' h over', 'bad') : st === 'warn' ? pill('Near limit', 'warn') : pill(fmtH(x.inc - x.used) + ' h left', 'ok'));
+    } else rows += limitRow(r.name, c.name + ' · flat retainer', x.used, 0, 'none', pill(money(num(r.fee), c.currency), ''));
+  });
+  S.projects.filter(p => p.active !== false).sort(byName).forEach(p => {
+    const x = projectMonth(p, m), c = byId(S.clients, p.clientId);
+    if (x.limit <= 0 && x.hours <= 0) return;
+    const badge = x.status === 'bad' ? pill(fmtH(-x.remaining) + ' h over', 'bad') : x.status === 'warn' ? pill(fmtH(x.remaining) + ' h left', 'warn') : x.status === 'ok' ? pill(fmtH(x.remaining) + ' h left', 'ok') : pill('No limit', '');
+    rows += limitRow(p.name, c ? c.name : '', x.hours, x.limit, x.status, badge);
+  });
+  return '<aside class="panel"><header><h3>Monthly limits</h3><span class="small muted">' + esc(monthLabel(m)) + '</span></header>' +
+    (rows || emptyState('Nothing to track yet', 'Set a monthly hour limit on a project or add a retainer and usage shows up here.')) + '</aside>';
+}
+function renderTime() {
+  if (UI.tview === 'list') return renderTimeList();
+  const t = timer(), day = UI.day, ws = weekStart(day);
+  const hasProj = S.projects.some(p => p.active !== false);
+  let top;
+  if (t && t.running) {
+    const p = byId(S.projects, t.projectId), c = p && byId(S.clients, p.clientId);
+    top = '<div class="panel"><div class="body timer"><div><div class="eyebrow"><span class="dot"></span>Timer running</div><div class="clock live" id="clock">0:00:00</div></div>' +
+      '<div><b>' + esc(p ? p.name : 'Deleted project') + '</b><div class="muted small">' + esc(c ? c.name : '') + ' · started ' + new Date(t.startedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + '</div><div>' + esc(t.notes || '') + '</div></div>' +
+      '<div class="row"><button class="btn primary" data-act="stop-timer">Stop and save</button><button class="btn ghost" data-act="discard-timer">Discard</button></div></div></div>';
+  } else if (!hasProj) {
+    top = '<div class="panel">' + emptyState('Add a project to start tracking', 'Time is logged against a project, and every project belongs to a client.', '<button class="btn primary" data-act="new-client">Add a client</button>') + '</div>';
+  } else {
+    top = '<div class="panel"><div class="body timer"><label class="f">Project<select id="t-proj">' + projOptions(null) + '</select></label>' +
+      '<label class="f">What are you working on?<input id="t-notes" placeholder="Optional notes" autocomplete="off"></label>' +
+      '<div class="row" style="align-items:flex-end"><button class="btn primary" data-act="start-timer">Start timer</button></div></div>' + quickAddHtml() + '</div>';
+  }
+  const days = [];
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(ws, i), h = sum(S.entries.filter(e => e.date === d).map(e => num(e.hours)));
+    days.push('<button class="daybtn' + (d === today() ? ' today' : '') + '" data-act="day" data-d="' + d + '" aria-pressed="' + (d === day) + '"><small>' + parseYmd(d).toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + parseYmd(d).getDate() + '</small><b>' + fmtH(h) + '</b></button>');
+  }
+  const wk = sum(S.entries.filter(e => e.date >= ws && e.date <= addDays(ws, 6)).map(e => num(e.hours)));
+  const es = S.entries.filter(e => e.date === day).sort((a, b) => (a.created || 0) - (b.created || 0));
+  const rows = es.map(e => {
+    const p = byId(S.projects, e.projectId), c = p && byId(S.clients, p.clientId), locked = !!e.invoiceId;
+    const inv = locked && byId(S.invoices, e.invoiceId);
+    return '<tr><td><b>' + esc(p ? p.name : 'Deleted project') + '</b>' + exPill(e) + (e.writtenOff ? ' ' + pill('Written off', 'warn') : '') + '<div class="muted small">' + esc(c ? c.name : '') + (e.task ? ' \u00b7 ' + esc(e.task) : '') + (e.billable === false ? ' \u00b7 non-billable' : '') + '</div>' + (e.notes ? '<div>' + esc(e.notes) + '</div>' : '') + '</td>' +
+      '<td class="r num">' + fmtH(num(e.hours)) + '</td><td class="actions">' + '<button class="btn sm ghost" data-act="repeat-entry" data-id="' + e.id + '" title="Log this again on the selected day">Repeat</button> ' + (locked ? pill(entryStatus(e)[0], 'acc') : '<button class="btn sm" data-act="edit-entry" data-id="' + e.id + '">Edit</button> <button class="btn sm danger" data-act="del-entry" data-id="' + e.id + '">Delete</button>') + '</td></tr>';
+  }).join('');
+  const tot = sum(es.map(e => num(e.hours)));
+  return '<div class="layout rail"><div class="stack">' + top +
+    '<div class="panel"><header><div class="row"><button class="btn sm" data-act="week" data-n="-1" aria-label="Previous week">&#8249;</button><h3>' + esc(fmtDay(day)) + '</h3><button class="btn sm" data-act="week" data-n="1" aria-label="Next week">&#8250;</button><input id="t-goto" type="date" class="dateinp" aria-label="Go to date" value="' + day + '">' + viewToggle() + '</div>' +
+    '<div class="row"><span class="small muted">Week <span class="mono">' + fmtH(wk) + '</span> h</span><button class="btn sm" data-act="goto-today">Today</button><button class="btn primary sm" data-act="add-entry"' + (hasProj ? '' : ' disabled') + '>+ Add entry</button></div></header>' +
+    '<div class="body"><div class="days">' + days.join('') + '</div></div>' +
+    (es.length ? '<div class="tablewrap"><table><thead><tr><th>Project</th><th class="r">Hours</th><th></th></tr></thead><tbody>' + rows + '<tr class="total"><td>Total</td><td class="r num">' + fmtH(tot) + '</td><td></td></tr></tbody></table></div>' : emptyState('No time logged for this day', 'Start the timer above or add an entry by hand.')) +
+    '</div></div>' + renderRail() + '</div>';
+}
+
+function recentProjects() {
+  const seen = [], es = S.entries.slice().sort((a, b) => (b.created || 0) - (a.created || 0) || b.date.localeCompare(a.date));
+  for (const e of es) { const p = byId(S.projects, e.projectId); if (p && p.active !== false && seen.indexOf(p) < 0) seen.push(p); if (seen.length >= 4) break; }
+  return seen;
+}
+function quickAddHtml() {
+  const rp = recentProjects(); if (!rp.length) return '';
+  return '<div class="body chips"><span class="small muted">Quick add</span>' + rp.map(p => { const c = byId(S.clients, p.clientId); return '<button class="btn sm" data-act="quick-add" data-p="' + p.id + '" title="' + esc(c ? c.name : '') + '">+ ' + esc(p.name) + '</button>'; }).join('') + '</div>';
+}
+/* ---------- reports ---------- */
+function monthSummary(m) {
+  const rows = S.projects.map(p => {
+    const x = projectMonth(p, m), c = byId(S.clients, p.clientId), r = activeRetainerFor(p, m);
+    return { p, c, x, r, value: r ? 0 : r2(x.billableHrs * resolveRate(p) * netFactor(p)) };
+  }).filter(r => r.x.hours > 0 || r.x.limit > 0 && r.p.active !== false);
+  const rets = S.retainers.filter(r => retainerActive(r, m)).map(r => {
+    const x = retainerMonth(r, m), rate = overageRate(r);
+    return { r, x, c: byId(S.clients, r.clientId), overAmt: r2(x.over * rate), value: r2(num(r.fee) + x.over * rate) };
+  });
+  const hours = r2(sum(rows.map(r => r.x.hours))), bill = r2(sum(rows.map(r => r.x.billableHrs)));
+  const valueBy = {}, unbilledBy = {};
+  rows.forEach(r => { const k = curOf(r.p.clientId); valueBy[k] = (valueBy[k] || 0) + r.value; });
+  rets.forEach(r => { const k = curOf(r.r.clientId); valueBy[k] = (valueBy[k] || 0) + r.value; });
+  S.clients.forEach(c => { const k = curOf(c.id); unbilledBy[k] = (unbilledBy[k] || 0) + unbilledAmount(c.id); });
+  const woBy = {};
+  S.entries.filter(e => e.writtenOff && monthKey(e.date) === m).forEach(e => { const p = byId(S.projects, e.projectId); if (!p) return; const k = curOf(p.clientId); woBy[k] = (woBy[k] || 0) + num(e.hours) * resolveRate(p) * netFactor(p); });
+  return { rows, rets, hours, bill, valueBy, unbilledBy, woBy };
+}
+function renderReports() {
+  const m = UI.month, s = monthSummary(m);
+  const over = s.rows.filter(r => r.x.status === 'bad').length + s.rets.filter(r => r.x.over > 0).length;
+  const kpi = (l, v, sub) => '<div class="kpi"><div class="eyebrow">' + l + '</div><div class="v">' + v + '</div><div class="small muted">' + sub + '</div></div>';
+  const prow = s.rows.sort((a, b) => (a.c ? a.c.name : '').localeCompare(b.c ? b.c.name : '') || a.p.name.localeCompare(b.p.name)).map(r => {
+    const st = r.x.status, bill = r.r ? 'Retainer · ' + esc(r.r.name) : money(resolveRate(r.p), curOf(r.p.clientId)) + '/hr' + (num(r.p.discountPct) ? ' \u00b7 ' + num(r.p.discountPct) + '% off' : '');
+    return '<tr><td><b>' + esc(r.p.name) + '</b>' + exPill(r.p) + '<div class="muted small">' + esc(r.c ? r.c.name : '') + '</div></td><td class="hide-sm">' + bill + '</td><td class="r num">' + fmtH(r.x.hours) + '</td><td class="r num hide-sm">' + (r.x.limit > 0 ? fmtH(r.x.limit) : '–') + '</td><td>' +
+      (st === 'none' ? pill('No limit') : st === 'bad' ? pill(Math.round(r.x.pct * 100) + '% · over', 'bad') : st === 'warn' ? pill(Math.round(r.x.pct * 100) + '%', 'warn') : pill(Math.round(r.x.pct * 100) + '%', 'ok')) + '</td><td class="r num">' + money(projValue(r.p, m).amt, curOf(r.p.clientId)) + '</td></tr>';
+  }).join('');
+  const rrow = s.rets.map(r => '<tr><td><b>' + esc(r.r.name) + '</b>' + exPill(r.r) + '<div class="muted small">' + esc(r.c ? r.c.name : '') + '</div></td><td class="r num">' + money(num(r.r.fee), curOf(r.r.clientId)) + '</td><td class="r num">' + (r.x.inc > 0 ? fmtH(r.x.inc) : 'Flat') + '</td><td class="r num">' + fmtH(r.x.used) + '</td><td class="r num">' + (r.x.over > 0 ? fmtH(r.x.over) : '–') + '</td><td class="r num">' + money(r.value, curOf(r.r.clientId)) + '</td><td>' + (r.x.feeBilled ? pill('Fee billed', 'ok') : pill('Not billed', 'warn')) + '</td></tr>').join('');
+  return '<div class="stack">' + dataCheckBanner() + '<div class="kpis">' + kpi('Hours logged', fmtH(s.hours), fmtH(s.bill) + ' billable') + kpi('Earned this month', moneyMap(s.valueBy), 'Retainer fees, overage and hourly') + kpi('Not yet invoiced', moneyMap(s.unbilledBy), 'Hourly time, retainer fees and overage') + kpi('Outstanding', moneyMap(outstandingBy()), 'Invoiced, not yet paid') + (() => { const u = utilization([m]), u3 = utilization(monthsBack(m, 3)); return kpi('Billable share', u.tot ? pctTxt(u.pct) : '–', fmtH(u.bill) + ' of ' + fmtH(u.tot) + ' h · 3 mo ' + (u3.tot ? pctTxt(u3.pct) : '–')); })() + kpi('Over limit', String(over), over ? 'Projects or retainers' : 'Everything within limits') + (Object.keys(s.woBy).some(k => s.woBy[k] > 0.004) ? kpi('Written off', moneyMap(s.woBy), 'Time dated this month, not billed') : '') + '</div>' +
+    reportsExtra() +
+    '<div class="panel"><header><h3>Projects</h3><button class="btn sm" data-act="export-entries">Export time entries (CSV)</button></header>' +
+    (prow ? '<div class="tablewrap"><table><thead><tr><th>Project</th><th class="hide-sm">Billing</th><th class="r">Hours</th><th class="r hide-sm">Limit</th><th>Used</th><th class="r">Hourly value</th></tr></thead><tbody>' + prow + '</tbody></table></div>' : emptyState('No hours in ' + monthLabel(m), 'Log time or switch months with the arrows at the top.')) + '</div>' +
+    '<div class="panel"><header><h3>Retainers</h3></header>' + (rrow ? '<div class="tablewrap"><table><thead><tr><th>Retainer</th><th class="r">Monthly fee</th><th class="r">Included</th><th class="r">Used</th><th class="r">Over</th><th class="r">Fee + overage</th><th>Status</th></tr></thead><tbody>' + rrow + '</tbody></table></div>' : emptyState('No active retainers', 'Add one on the Retainers tab, then link projects to it.')) + '</div>' + rateHtml() + '</div>';
+}
+
+/* ---------- invoices ---------- */
+function renderInvoices() {
+  const ts = settings().taxRate;
+  const ready = [];
+  S.clients.filter(c => c.active !== false).forEach(c => ['hourly', 'retainer'].forEach(m => { const b = buildInvoice(c.id, UI.month, true, false, m); if (b.lines.length) ready.push({ c, b, m }); }));
+  const rr = ready.map(x => '<tr><td><b>' + esc(x.c.name) + '</b>' + exPill(x.c) + ' ' + pill(x.m === 'retainer' ? 'Retainer' : 'Hourly', x.m === 'retainer' ? 'acc' : '') + '</td><td class="hide-sm">' + x.b.lines.map(l => esc(l.desc)).join('<br>') + '</td><td class="r num">' + money(totals(x.b.lines, ts).subtotal, curOf(x.c.id)) + '</td><td class="actions"><button class="btn primary sm" data-act="new-invoice" data-c="' + x.c.id + '" data-m="' + x.m + '">Create invoice</button></td></tr>').join('');
+  const inv = S.invoices.slice().sort((a, b) => String(b.number).localeCompare(String(a.number)));
+  const ir = inv.map(i => {
+    const c = byId(S.clients, i.clientId), st = invStatus(i);
+    return '<tr><td><b class="mono">' + esc(i.number) + '</b>' + exPill(i) + mPill(i) + '</td><td>' + esc(c ? c.name : 'Deleted client') + '</td><td class="hide-sm">' + esc(monthLabel(i.month)) + '</td><td class="hide-sm">' + fmtDate(i.issueDate) + '</td><td class="hide-sm">' + fmtDate(i.dueDate) + '</td><td class="r num">' + money(i.total, curOf(i.clientId)) + '</td><td class="r num">' + (['draft', 'void', 'carried'].indexOf(st) > -1 ? '\u2013' : money(balanceOf(i), curOf(i.clientId))) + '</td><td>' + pill(st.charAt(0).toUpperCase() + st.slice(1), st === 'paid' ? 'ok' : st === 'overdue' ? 'bad' : st === 'sent' ? 'acc' : st === 'void' || st === 'carried' ? '' : 'warn') + '</td><td class="actions"><button class="btn sm" data-act="view-invoice" data-id="' + i.id + '">Open</button></td></tr>';
+  }).join('');
+  return '<div class="stack"><div class="panel"><header><div><h3>Ready to bill</h3><div class="small muted">Uninvoiced time and retainer fees for ' + esc(monthLabel(UI.month)) + ', plus earlier unbilled hourly time.</div></div><button class="btn sm" data-act="new-invoice">New invoice</button></header>' +
+    (rr ? '<div class="tablewrap"><table><thead><tr><th>Client</th><th class="hide-sm">Lines</th><th class="r">Subtotal</th><th></th></tr></thead><tbody>' + rr + '</tbody></table></div>' : emptyState('Nothing to bill', 'Everything logged for ' + monthLabel(UI.month) + ' is already on an invoice, or no time has been logged.')) + '</div>' +
+    '<div class="panel"><header><h3>All invoices</h3></header>' + (ir ? '<div class="tablewrap"><table><thead><tr><th>Number</th><th>Client</th><th class="hide-sm">Period</th><th class="hide-sm">Issued</th><th class="hide-sm">Due</th><th class="r">Total</th><th class="r">Balance</th><th>Status</th><th></th></tr></thead><tbody>' + ir + '</tbody></table></div>' : emptyState('No invoices yet', 'Create one from the list above.')) + '</div>' + mercuryReconHtml() + '</div>';
+}
+
+/* ---------- clients, projects, retainers, settings ---------- */
+function renderClients() {
+  const items = S.clients.slice().sort(byName).map(c => {
+    const ps = S.projects.filter(p => p.clientId === c.id), n = ps.filter(p => p.active !== false).length;
+    const pids = ps.map(p => p.id), mh = r2(sum(S.entries.filter(e => pids.indexOf(e.projectId) > -1 && monthKey(e.date) === UI.month).map(e => num(e.hours))));
+    const ub = S.entries.filter(e => pids.indexOf(e.projectId) > -1 && e.billable !== false && !e.writtenOff && !e.invoiceId), ubh = r2(sum(ub.map(e => num(e.hours))));
+    const prates = Array.from(new Set(ps.filter(p => num(p.rate) > 0).map(p => num(p.rate) + (num(p.discountPct) ? ' (' + num(p.discountPct) + '% off)' : ''))));
+    const owed = r2(sum(S.invoices.filter(i => i.clientId === c.id).map(balanceOf)));
+    const unbilled = unbilledAmount(c.id);
+    const rateCell = num(c.rate) ? money(num(c.rate), c.currency) : prates.length ? '<span class="small">Project: ' + prates.map(r => esc(SYM[c.currency || 'USD'] || '$') + esc(r)).join(', ') + '</span>' : (ubh > 0 || ps.some(p => S.entries.some(e => e.projectId === p.id && e.billable !== false && !e.writtenOff)) ? pill('No rate', 'warn') : '\u2013');
+    return { c, n, mh, ubh, owed, unbilled, cur: c.currency || 'USD', rateCell };
+  });
+  const rows = items.map(x => {
+    const c = x.c;
+    return '<tr><td><b>' + esc(c.name) + '</b>' + exPill(c) + (c.active === false ? ' ' + pill('Archived') : '') + '<div class="muted small">' + esc(c.contact || '') + (c.email ? ' · ' + esc(c.email) : '') + '</div></td><td class="r num hide-sm">' + x.rateCell + '</td><td class="r num hide-sm">Net ' + num(c.terms != null ? c.terms : settings().terms) + '</td><td class="r hide-sm">' + x.n + '</td><td class="r num hide-sm">' + fmtH(x.mh) + '</td><td class="r num">' + money(x.unbilled, x.cur) + (x.ubh > 0 ? '<div class="small muted">' + fmtH(x.ubh) + ' h</div>' : '') + '</td><td class="r num hide-sm">' + (x.owed > 0.004 ? money(x.owed, x.cur) : '\u2013') + '</td><td class="actions"><button class="btn sm" data-act="edit-client" data-id="' + c.id + '">Edit</button></td></tr>';
+  }).join('');
+  const unbilledBy = {}, owedBy = {};
+  let totN = 0, totH = 0, totUbh = 0;
+  items.forEach(x => {
+    totN += x.n;
+    totH = r2(totH + x.mh);
+    totUbh = r2(totUbh + x.ubh);
+    unbilledBy[x.cur] = r2((unbilledBy[x.cur] || 0) + x.unbilled);
+    owedBy[x.cur] = r2((owedBy[x.cur] || 0) + x.owed);
+  });
+  const totRow = '<tr class="total" id="clients-total-row"><td>Total</td><td class="r num hide-sm"></td><td class="r num hide-sm"></td><td class="r hide-sm">' + totN + '</td><td class="r num hide-sm">' + fmtH(totH) + '</td><td class="r num">' + moneyMap(unbilledBy) + (totUbh > 0 ? '<div class="small muted">' + fmtH(totUbh) + ' h</div>' : '') + '</td><td class="r num hide-sm">' + moneyMap(owedBy) + '</td><td class="actions"></td></tr>';
+  return '<div class="panel"><header><h3>Clients</h3><button class="btn primary sm" data-act="new-client">+ Add client</button></header>' +
+    (rows ? '<div class="tablewrap"><table><thead><tr><th>Client</th><th class="r hide-sm">Rate / hr</th><th class="r hide-sm">Terms</th><th class="r hide-sm">Projects</th><th class="r hide-sm">' + esc(monthLabel(UI.month).split(' ')[0]) + ' h</th><th class="r">Unbilled</th><th class="r hide-sm">Owed</th><th></th></tr></thead><tbody>' + rows + totRow + '</tbody></table></div>' : emptyState('No clients yet', 'A client is who you invoice. Add one to begin.', '<button class="btn primary" data-act="new-client">Add a client</button>')) + '</div>';
+}
+
+function projValue(p, month) {
+  const x = projectMonth(p, month), r = activeRetainerFor(p, month), cur = curOf(p.clientId);
+  if (r) {
+    const m = retainerMonth(r, month), rate = overageRate(r);
+    if (!(m.inc > 0)) return { amt: 0, note: 'Flat retainer' };
+    return { amt: r2(m.over * rate), note: m.over > 0 ? fmtH(m.over) + ' h over × ' + money(rate, cur) + (m.linked.length > 1 ? ' (retainer total)' : '') : 'Within retainer' };
+  }
+  const rate = resolveRate(p);
+  return { amt: r2(x.billableHrs * rate * netFactor(p)), note: x.billableHrs > 0 ? fmtH(x.billableHrs) + ' h × ' + money(rate, cur) + (num(p.discountPct) ? ' less ' + num(p.discountPct) + '%' : '') : '' };
+}
+function valueCell(p) {
+  const v = projValue(p, UI.month);
+  return '<td class="r num">' + money(v.amt, curOf(p.clientId)) + (v.note ? '<div class="small muted">' + v.note + '</div>' : '') + '</td>';
+}
+function retainerLine(r) {
+  if (!r || !retainerActive(r, UI.month) || !(num(r.hours) > 0)) return '';
+  const m = retainerMonth(r, UI.month), cur = curOf(r.clientId), rate = overageRate(r);
+  let txt = 'Retainer' + (m.linked.length > 1 ? ' (all linked projects)' : '') + ': ' + fmtH(m.used) + ' of ' + fmtH(m.inc) + ' h included';
+  if (m.over > 0) txt += ' \u00b7 <b>' + fmtH(m.over) + ' h over at ' + money(rate, cur) + '/hr = ' + money(r2(m.over * rate), cur) + '</b>';
+  return '<div class="small muted" style="margin-top:5px">' + txt + '</div>';
+}
+function renderProjects() {
+  const rows = S.projects.slice().sort((a, b) => { const ca = byId(S.clients, a.clientId), cb = byId(S.clients, b.clientId); return (ca ? ca.name : '').localeCompare(cb ? cb.name : '') || a.name.localeCompare(b.name); }).map(p => {
+    const c = byId(S.clients, p.clientId), x = projectMonth(p, UI.month), r = p.retainerId && byId(S.retainers, p.retainerId);
+    return '<tr><td><b>' + esc(p.name) + '</b>' + exPill(p) + (p.active === false ? ' ' + pill('Archived') : '') + '<div class="muted small">' + esc(c ? c.name : 'No client') + (p.code ? ' · ' + esc(p.code) : '') + '</div></td><td class="hide-sm">' + (r ? 'Retainer \u00b7 ' + esc(r.name) + '<div class="muted small">' + money(num(r.fee), curOf(r.clientId)) + '/mo' + (num(r.hours) > 0 ? ' \u00b7 ' + fmtH(num(r.hours)) + ' h included \u00b7 ' + money(overageRate(r), curOf(r.clientId)) + '/hr over' : ' \u00b7 flat fee') + '</div>' : money(resolveRate(p), curOf(p.clientId)) + '/hr' + (num(p.discountPct) ? ' \u00b7 ' + num(p.discountPct) + '% off' : '')) + '</td>' +
+      '<td style="min-width:150px"><div class="row between"><span class="mono">' + fmtH(x.hours) + (x.limit > 0 ? ' / ' + fmtH(x.limit) : '') + ' h</span>' + (x.status === 'bad' ? pill('Over by ' + fmtH(-x.remaining) + ' h', 'bad') : x.status === 'warn' ? pill(fmtH(x.remaining) + ' h left', 'warn') : x.status === 'ok' ? pill(fmtH(x.remaining) + ' h left', 'ok') : '<span class="small muted">No limit</span>') + '</div>' +
+      (x.limit > 0 ? '<div class="meter ' + (x.status === 'bad' ? 'bad' : x.status === 'warn' ? 'warn' : '') + '" style="margin-top:5px"><i style="width:' + Math.min(100, x.pct * 100) + '%"></i></div>' : '') + retainerLine(r) + '</td>' + valueCell(p) +
+      '<td class="actions"><button class="btn sm" data-act="edit-project" data-id="' + p.id + '">Edit</button></td></tr>';
+  }).join('');
+  return '<div class="panel"><header><h3>Projects</h3><button class="btn primary sm" data-act="new-project"' + (S.clients.length ? '' : ' disabled') + '>+ Add project</button></header>' +
+    (rows ? '<div class="tablewrap"><table><thead><tr><th>Project</th><th class="hide-sm">Billing</th><th>' + esc(monthLabel(UI.month).split(' ')[0]) + ' hours / monthly limit</th><th class="r">Hourly value</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : emptyState(S.clients.length ? 'No projects yet' : 'Add a client first', 'Projects hold your time entries, billing rate and monthly hour limit.', S.clients.length ? '<button class="btn primary" data-act="new-project">Add a project</button>' : '<button class="btn primary" data-act="new-client">Add a client</button>')) + '</div>';
+}
+function renderRetainers() {
+  const rows = S.retainers.slice().sort(byName).map(r => {
+    const c = byId(S.clients, r.clientId), x = retainerMonth(r, UI.month);
+    return '<tr><td><b>' + esc(r.name) + '</b>' + exPill(r) + (r.active === false ? ' ' + pill('Paused') : '') + '<div class="muted small">' + esc(c ? c.name : 'No client') + '</div></td><td class="r num">' + money(num(r.fee), c && c.currency) + '</td><td class="r num hide-sm">' + (num(r.hours) > 0 ? fmtH(num(r.hours)) + ' h' : 'Flat fee') + '</td><td class="r num hide-sm">' + (num(r.hours) > 0 ? money(overageRate(r), c && c.currency) : '\u2013') + '</td><td class="hide-sm">' + esc(r.startMonth ? monthLabel(r.startMonth) : 'Open') + (r.endMonth ? ' to ' + esc(monthLabel(r.endMonth)) : ' onward') + '</td><td class="r num">' + fmtH(x.used) + '</td><td class="actions"><button class="btn sm" data-act="edit-retainer" data-id="' + r.id + '">Edit</button></td></tr>';
+  }).join('');
+  return '<div class="panel"><header><div><h3>Retainers</h3><div class="small muted">A monthly fee that covers an allowance of hours. Link projects to a retainer on the project form.</div></div><button class="btn primary sm" data-act="new-retainer"' + (S.clients.length ? '' : ' disabled') + '>+ Add retainer</button></header>' +
+    (rows ? '<div class="tablewrap"><table><thead><tr><th>Retainer</th><th class="r">Monthly fee</th><th class="r hide-sm">Included</th><th class="r hide-sm">Overage / hr</th><th class="hide-sm">Term</th><th class="r">' + esc(monthLabel(UI.month).split(' ')[0]) + ' hrs</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : emptyState('No retainers yet', 'Add a client, then set up a monthly retainer with included hours.')) + '</div>';
+}
+function renderSetup() {
+  const s = settings();
+  return '<div class="stack">' + dataCheckHtml() + '<div class="panel"><header><h3>Business and invoice defaults</h3></header><div class="body stack">' +
+    '<div class="grid two"><label class="f">Business name<input id="s-biz" value="' + esc(s.bizName) + '"></label><label class="f">Billing email<input id="s-email" type="email" value="' + esc(s.email) + '"></label></div>' +
+    '<label class="f">Address shown on invoices<textarea id="s-addr">' + esc(s.address) + '</textarea></label>' +
+    '<div class="grid"><label class="f">Default rate ($/hr)<input id="s-rate" inputmode="decimal" value="' + (s.rate || '') + '"></label><label class="f">Payment terms (days)<input id="s-terms" inputmode="numeric" value="' + s.terms + '"></label><label class="f">Tax rate (%)<input id="s-tax" inputmode="decimal" value="' + (s.taxRate || '') + '"></label><label class="f">Warn at (% of limit)<input id="s-warn" inputmode="numeric" value="' + s.warnPct + '"></label><label class="f">Invoice prefix<input id="s-prefix" value="' + esc(s.prefix) + '"></label></div>' +
+    '<label class="f">Payment instructions<textarea id="s-pay" placeholder="e.g. Pay by ACH or wire to your bank, account name Acme Consulting LLC. Bank details are on the Mercury invoice or available on request.">' + esc(s.payInfo) + '</textarea></label>' +
+    '<div class="small muted">Shown on every invoice.' + (MERCURY_ON ? ' If you send invoices through Mercury, the Mercury email carries the payment link and bank details.' : '') + '</div>' +
+    '<label class="f">Invoice footer<input id="s-foot" value="' + esc(s.footer) + '"></label>' +
+    '<div class="row"><button class="btn primary" data-act="save-settings">Save settings</button></div></div></div>' +
+    (TIP_URL ? '<div class="panel"><div class="body small muted">searangebio-timebilling is free and open source. If it saves you time, you can <a href="' + esc(TIP_URL) + '" target="_blank" rel="noopener noreferrer">support this project</a>. Tips are optional gifts and do not buy support or features.</div></div>' : '') +
+    '<div class="panel"><header><h3>Your data</h3><span class="small muted">' + esc(backupLabel()) + '</span></header><div class="body stack"><div class="muted">' + (backend === 'db' ? 'Saved to this page’s shared database. It stays across sessions and devices for anyone with edit access.' : 'Saved in this browser only. Clearing site data, private windows or switching computers will not carry it over, so keep a backup file.') + '</div>' +
+    '<dl class="facts small"><dt>Last backup file</dt><dd>' + (backupMeta().lastExport ? esc(new Date(backupMeta().lastExport).toLocaleString('en-US')) + (backupMeta().lastFile ? ' · <span class="mono">' + esc(backupMeta().lastFile) + '</span>' : '') : 'Never') + '</dd>' +
+    (SEED ? '<dt>Bundled data</dt><dd>This copy of the app file carries your data (' + esc(seedLabel()) + '). It is used only the first time the file opens in a browser with no saved data' + (lsGet('tbl.seeded') ? '; it was loaded here on ' + esc(new Date(num(lsGet('tbl.seeded'))).toLocaleDateString('en-US')) : '; this browser already had data, so it was ignored') + '. <button class="btn sm" data-act="seed-restore">Restore bundled copy…</button></dd>' : '') + '<dt>Browser storage</dt><dd>' + (UI.persist === true ? pill('Protected', 'ok') + ' the browser will not clear it on its own' : UI.persist === false ? pill('Not protected', 'warn') + ' the browser may clear it if the disk runs low' : 'Protection not available in this browser') + '</dd></dl>' +
+    '<div class="row">' + (window.showSaveFilePicker ? '<button class="btn primary" data-act="backup-save">Save backup file…</button><button class="btn" data-act="export-all">Download backup (JSON)</button>' : '<button class="btn primary" data-act="export-all">Download backup (JSON)</button>') + '<button class="btn" data-act="import-file" data-p="backup">Restore from backup…</button></div>' +
+    '<div class="row"><button class="btn" data-act="export-entries">Export this month’s time (CSV)</button><button class="btn" data-act="client-report">Client time report</button>' + (MERCURY_ON ? '<button class="btn" data-act="mercury-sync">Sync from Mercury</button><button class="btn" data-act="mercury-import">Import Mercury invoices</button>' : '') + '</div></div></div>' +
+    '<div class="panel"><header><div><h3>Safety copies</h3><div class="small muted">Kept in this browser: one a day, plus one before any restore, import or bulk clear. The last ' + SNAP_MAX + ' are kept. They are not a substitute for a backup file.</div></div><button class="btn sm" data-act="snap-now">Take one now</button></header><div class="body">' + snapsHtml() + '</div></div></div>';
+}
+/* ---------- modal + toast + files ---------- */
+let DL = null, toastTimer = null;
+function toast(msg) {
+  const r = $('#toast-root'); r.innerHTML = '<div class="toast">' + esc(msg) + '</div>';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { r.innerHTML = ''; }, 3600);
+}
+function openModal(title, body, footer, wide) {
+  $('#modal-root').innerHTML = '<div class="scrim" data-act="scrim"><div class="modal' + (wide ? ' wide' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><header><h2>' + esc(title) + '</h2><button class="btn ghost sm" data-act="close-modal" aria-label="Close">✕</button></header><div class="body">' + body + '</div><footer>' + footer + '</footer></div></div>';
+  const f = $('#modal-root input:not([type=checkbox]), #modal-root select'); if (f && !wide) f.focus();
+}
+const closeModal = () => { $('#modal-root').innerHTML = ''; draft = null; editId = null; };
+const val = id => { const el = document.getElementById(id); return el ? el.value : ''; };
+const chk = id => { const el = document.getElementById(id); return !!(el && el.checked); };
+function arm(btn, label) {
+  if (btn.dataset.armed) return true;
+  btn.dataset.armed = '1'; btn.dataset.orig = btn.textContent; btn.textContent = label || 'Click again to confirm';
+  setTimeout(() => { if (btn.isConnected && btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn.dataset.orig; } }, 3500);
+  return false;
+}
+async function saveFile(name, data) {
+  if (DL) { try { await DL.save({ filename: name, data }); toast('Saved ' + name); return true; } catch (e) { if (!e || e.code !== 'declined') toast('Could not save the file.'); return false; } }
+  try {
+    const type = /\.json$/.test(name) ? 'application/json' : /\.csv$/.test(name) ? 'text/csv' : /\.pdf$/.test(name) ? 'application/pdf' : /\.html$/.test(name) ? 'text/html' : 'application/octet-stream';
+    const url = URL.createObjectURL(new Blob([data], { type })), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+    toast('Downloaded ' + name); return true;
+  } catch (e) { toast('Downloads are not available in this view.'); return false; }
+}
+const csvCell = v => { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+async function putMany(coll, objs) {
+  objs.forEach(o => { const i = S[coll].findIndex(x => x.id === o.id); if (i < 0) S[coll].push(o); else S[coll][i] = o; });
+  if (db) {
+    try { await Promise.all(objs.map(o => { const b = Object.assign({}, o); delete b.id; return db.collection(coll).doc(o.id).set(b); })); } catch (e) { dbFail(e); }
+  } else saveLocal();
+  render();
+}
+async function delMany(coll, ids) {
+  S[coll] = S[coll].filter(x => ids.indexOf(x.id) < 0);
+  if (db) { try { await Promise.all(ids.map(id => db.collection(coll).doc(id).delete())); } catch (e) { dbFail(e); } } else saveLocal();
+  render();
+}
+
+/* ---------- entry form ---------- */
+function entryForm(e) {
+  e = e || { date: UI.day, billable: true };
+  openModal(e.id ? 'Edit time entry' : 'Add time entry',
+    '<div class="grid two"><label class="f">Date<input id="f-date" type="date" value="' + esc(e.date) + '"></label><label class="f">Hours<input id="f-hours" inputmode="decimal" placeholder="1.5 or 1:30" value="' + (e.hours ? fmtH(e.hours) : '') + '"></label></div>' +
+    '<label class="f">Project<select id="f-proj">' + projOptions(e.projectId) + '</select></label>' +
+    '<label class="f">Task<input id="f-task" placeholder="Optional" value="' + esc(e.task || '') + '"></label>' +
+    '<div id="f-hint" class="small"></div>' +
+    '<label class="f">Notes<textarea id="f-notes" placeholder="What was done">' + esc(e.notes || '') + '</textarea></label>' +
+    '<label class="f check"><input id="f-bill" type="checkbox"' + (e.billable === false ? '' : ' checked') + '> Billable</label>' +
+    '<label class="f check"><input id="f-wo" type="checkbox"' + (e.writtenOff ? ' checked' : '') + '> Write off (keep the hours, never bill them)</label>',
+    '<button class="btn" data-act="close-modal">Cancel</button><button class="btn primary" data-act="save-entry" data-id="' + (e.id || '') + '">Save entry</button>');
+  entryHint(e.id);
+}
+function entryHint(editId) {
+  const h = $('#f-hint'); if (!h) return;
+  const p = byId(S.projects, val('f-proj')), d = val('f-date'); if (!p || !d) { h.textContent = ''; return; }
+  const x = projectMonth(p, monthKey(d)); const cur = editId ? num((byId(S.entries, editId) || {}).hours) : 0;
+  const add = parseHours(val('f-hours')); const after = r2(x.hours - (editId && byId(S.entries, editId) && byId(S.entries, editId).projectId === p.id && monthKey(byId(S.entries, editId).date) === monthKey(d) ? cur : 0) + add);
+  if (x.limit <= 0) { h.className = 'small muted'; h.textContent = fmtH(x.hours) + ' h logged on this project in ' + monthLabel(monthKey(d)) + '. No monthly limit set.'; return; }
+  const st = after > x.limit ? 'bad' : after >= x.limit * settings().warnPct / 100 ? 'warn' : 'ok';
+  h.innerHTML = '<span class="pill ' + st + '">' + fmtH(after) + ' of ' + fmtH(x.limit) + ' h</span> <span class="muted">after this entry, ' + esc(monthLabel(monthKey(d))) + (st === 'bad' ? ' – over the monthly limit' : '') + '</span>';
+}
+async function saveEntry(id) {
+  const hours = parseHours(val('f-hours')), pid = val('f-proj'), date = val('f-date');
+  if (!pid) return toast('Choose a project.');
+  if (!date) return toast('Choose a date.');
+  if (!(hours > 0)) return toast('Enter the hours, like 1.5 or 1:30.');
+  const old = id ? byId(S.entries, id) : null;
+  const o = Object.assign({}, old || { created: Date.now() }, { id: old ? old.id : uid('e'), projectId: pid, date, hours, notes: val('f-notes').trim(), task: val('f-task').trim(), billable: chk('f-bill'), writtenOff: chk('f-wo') });
+  closeModal(); UI.day = date; UI.month = monthKey(date);
+  await put('entries', o);
+  const x = projectMonth(byId(S.projects, pid), monthKey(date));
+  if (x.status === 'bad') toast('Saved. This project is now ' + fmtH(-x.remaining) + ' h over its monthly limit.');
+  else if (x.status === 'warn') toast('Saved. ' + fmtH(x.remaining) + ' h left on this project’s monthly limit.');
+}
+
+/* ---------- timer ---------- */
+function tick() {
+  const c = $('#clock'), t = timer();
+  if (c && t && t.running) c.textContent = clock(Date.now() - t.startedAt);
+}
+async function startTimer() {
+  const pid = val('t-proj'); if (!pid) return toast('Choose a project first.');
+  clearDirty();
+  await put('meta', { id: 'timer', running: true, projectId: pid, notes: val('t-notes').trim(), startedAt: Date.now() });
+}
+async function stopTimer() {
+  const t = timer(); if (!t || !t.running) return;
+  const hours = Math.max(0.01, r2((Date.now() - t.startedAt) / 3600000));
+  const date = ymd(new Date(t.startedAt));
+  await put('meta', { id: 'timer', running: false });
+  UI.day = date; UI.month = monthKey(date);
+  await put('entries', { id: uid('e'), projectId: t.projectId, date, hours, notes: t.notes || '', billable: true, created: Date.now() });
+  toast('Saved ' + fmtH(hours) + ' h.');
+}
+
+/* ---------- client / project / retainer forms ---------- */
+function clientForm(c) {
+  c = c || {};
+  openModal(c.id ? 'Edit client' : 'Add client',
+    '<label class="f">Client name<input id="f-name" value="' + esc(c.name || '') + '"></label>' +
+    '<div class="grid two"><label class="f">Contact<input id="f-contact" value="' + esc(c.contact || '') + '"></label><label class="f">Email<input id="f-email" type="email" value="' + esc(c.email || '') + '"></label></div>' +
+    '<label class="f">Billing address<textarea id="f-addr">' + esc(c.address || '') + '</textarea></label>' +
+    '<label class="f">Billing currency<select id="f-cur">' + ['USD', 'GBP', 'EUR', 'CAD', 'AUD'].map(k => '<option' + (k === (c.currency || 'USD') ? ' selected' : '') + '>' + k + '</option>').join('') + '</select></label>' +
+    '<div class="grid two"><label class="f">Hourly rate ($)<input id="f-rate" inputmode="decimal" placeholder="Uses your default rate if blank" value="' + (c.rate || '') + '"></label><label class="f">Payment terms (days)<input id="f-terms" inputmode="numeric" placeholder="' + settings().terms + '" value="' + (c.terms != null && c.terms !== '' ? c.terms : '') + '"></label></div>' +
+    (c.id ? '<label class="f check"><input id="f-active" type="checkbox"' + (c.active === false ? '' : ' checked') + '> Active client</label>' : ''),
+    (c.id ? '<button class="btn danger" data-act="del-record" data-kind="clients" data-id="' + c.id + '">Delete</button><span class="spacer"></span>' : '') + '<button class="btn" data-act="close-modal">Cancel</button><button class="btn primary" data-act="save-client" data-id="' + (c.id || '') + '">Save client</button>');
+}
+async function saveClient(id) {
+  const name = val('f-name').trim(); if (!name) return toast('Enter a client name.');
+  const old = id ? byId(S.clients, id) : null, t = val('f-terms').trim();
+  const rec = Object.assign({}, old || {}, { id: old ? old.id : uid('c'), name, contact: val('f-contact').trim(), email: val('f-email').trim(), address: val('f-addr').trim(), currency: val('f-cur') || 'USD', rate: num(val('f-rate')), terms: t === '' ? null : num(t), active: old ? chk('f-active') : true });
+  closeModal();
+  await put('clients', rec);
+}
+function retOptions(clientId, sel) {
+  return '<option value="">None (bill hourly)</option>' + S.retainers.filter(r => r.clientId === clientId && (r.active !== false || r.id === sel)).map(r => '<option value="' + r.id + '"' + (r.id === sel ? ' selected' : '') + '>' + esc(r.name) + ' \u2013 ' + money(num(r.fee), curOf(r.clientId)) + '/mo' + (num(r.hours) > 0 ? ' \u00b7 ' + fmtH(num(r.hours)) + ' h included' : ' \u00b7 flat fee') + '</option>').join('');
+}
+function clientOptions(sel) { return S.clients.filter(c => c.active !== false || c.id === sel).sort(byName).map(c => '<option value="' + c.id + '"' + (c.id === sel ? ' selected' : '') + '>' + esc(c.name) + '</option>').join(''); }
+function projectForm(p) {
+  p = p || {}; const cid = p.clientId || (S.clients.find(c => c.active !== false) || {}).id;
+  openModal(p.id ? 'Edit project' : 'Add project',
+    '<div class="grid two"><label class="f">Client<select id="f-client">' + clientOptions(cid) + '</select></label><label class="f">Project name<input id="f-name" value="' + esc(p.name || '') + '"></label></div>' +
+    '<div class="grid two"><label class="f">Project code<input id="f-code" placeholder="Optional" value="' + esc(p.code || '') + '"></label><label class="f">Hourly rate ($)<input id="f-rate" inputmode="decimal" placeholder="Uses the client rate if blank" value="' + (p.rate || '') + '"></label></div>' +
+    '<div class="grid two"><label class="f">Covered by retainer<select id="f-ret">' + retOptions(cid, p.retainerId) + '</select></label><label class="f">Monthly hour limit<input id="f-limit" inputmode="decimal" placeholder="No limit" value="' + (p.monthlyLimit || '') + '"></label></div>' +
+    '<div class="grid two"><label class="f">Discount (%)<input id="f-disc" inputmode="decimal" placeholder="None" value="' + (p.discountPct || '') + '"></label><label class="f">Discount note<input id="f-dnote" placeholder="e.g. Paid in equity" value="' + esc(p.discountNote || '') + '"></label></div>' +
+    '<div class="small muted">The limit is a budget on total hours per calendar month. You will see a warning at ' + settings().warnPct + '% and again when it is passed.</div>' +
+    (p.id ? '<label class="f check"><input id="f-active" type="checkbox"' + (p.active === false ? '' : ' checked') + '> Active project</label>' : ''),
+    (p.id ? '<button class="btn danger" data-act="del-record" data-kind="projects" data-id="' + p.id + '">Delete</button><span class="spacer"></span>' : '') + '<button class="btn" data-act="close-modal">Cancel</button><button class="btn primary" data-act="save-project" data-id="' + (p.id || '') + '">Save project</button>');
+}
+async function saveProject(id) {
+  const name = val('f-name').trim(), cid = val('f-client');
+  if (!cid) return toast('Choose a client.'); if (!name) return toast('Enter a project name.');
+  const old = id ? byId(S.projects, id) : null;
+  const rec = Object.assign({}, old || {}, { id: old ? old.id : uid('p'), clientId: cid, name, code: val('f-code').trim(), rate: num(val('f-rate')), retainerId: val('f-ret') || null, monthlyLimit: num(val('f-limit')), discountPct: Math.min(100, Math.max(0, num(val('f-disc')))), discountNote: val('f-dnote').trim(), active: old ? chk('f-active') : true });
+  closeModal();
+  await put('projects', rec);
+}
+function retainerForm(r) {
+  r = r || {}; const cid = r.clientId || (S.clients.find(c => c.active !== false) || {}).id;
+  openModal(r.restore ? 'Re-create retainer' : r.id ? 'Edit retainer' : 'Add retainer',
+    '<div class="grid two"><label class="f">Client<select id="f-client">' + clientOptions(cid) + '</select></label><label class="f">Retainer name<input id="f-name" placeholder="e.g. Monthly advisory" value="' + esc(r.name || '') + '"></label></div>' +
+    '<div class="grid"><label class="f">Monthly fee ($)<input id="f-fee" inputmode="decimal" value="' + (r.fee || '') + '"></label><label class="f">Included hours<input id="f-hours" inputmode="decimal" placeholder="Blank = flat fee" value="' + (r.hours || '') + '"></label><label class="f">Overage rate ($/hr)<input id="f-orate" inputmode="decimal" placeholder="Client rate if blank" value="' + (r.overageRate || '') + '"></label></div>' +
+    '<div class="grid two"><label class="f">Starts<input id="f-start" type="month" value="' + esc(r.startMonth || UI.month) + '"></label><label class="f">Ends (optional)<input id="f-end" type="month" value="' + esc(r.endMonth || '') + '"></label></div>' +
+    '<div class="small muted">Hours from every project linked to this retainer count against the included hours each month. Time beyond them is billed at the overage rate.</div>' +
+    (r.restore ? '<label class="f">Link this project to it<select id="f-link"><option value="">Don\u2019t link a project</option>' + S.projects.filter(p => p.clientId === cid).map(p => '<option value="' + p.id + '"' + (S.projects.filter(q => q.clientId === cid).length === 1 ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></label><div class="small muted">Filled in from your old invoices so they line up again. Check the numbers and start month before saving.</div>' : '') +
+    (r.id && !r.restore ? '<label class="f check"><input id="f-active" type="checkbox"' + (r.active === false ? '' : ' checked') + '> Active</label>' : ''),
+    (r.id && !r.restore ? '<button class="btn danger" data-act="del-record" data-kind="retainers" data-id="' + r.id + '">Delete</button><span class="spacer"></span>' : '') + '<button class="btn" data-act="close-modal">Cancel</button><button class="btn primary" data-act="save-retainer" data-id="' + (r.id && (!r.restore) ? r.id : r.restore ? r.id : '') + '">Save retainer</button>');
+}
+async function saveRetainer(id) {
+  const name = val('f-name').trim(), cid = val('f-client');
+  if (!cid) return toast('Choose a client.'); if (!name) return toast('Name the retainer.');
+  if (!(num(val('f-fee')) > 0)) return toast('Enter the monthly fee.');
+  const old = id ? byId(S.retainers, id) : null;
+  const rid = !old && id && /^r/.test(id) ? id : null;
+  const rec = Object.assign({}, old || {}, { id: old ? old.id : (rid || uid('r')), clientId: cid, name, fee: num(val('f-fee')), hours: num(val('f-hours')), overageRate: num(val('f-orate')), startMonth: val('f-start') || UI.month, endMonth: val('f-end') || '', active: old ? chk('f-active') : true });
+  const link = val('f-link'); closeModal();
+  await put('retainers', rec);
+  if (link) { const p = byId(S.projects, link); if (p) await put('projects', Object.assign({}, p, { retainerId: rec.id })); }
+}
+async function deleteRecord(kind, id, btn) {
+  if (!arm(btn, 'Click again to delete')) return;
+  if (kind === 'clients' && (S.projects.some(p => p.clientId === id) || S.retainers.some(r => r.clientId === id) || S.invoices.some(i => i.clientId === id))) return toast('This client has projects, retainers or invoices. Untick Active to archive it instead.');
+  if (kind === 'projects' && S.entries.some(e => e.projectId === id)) return toast('This project has time entries. Untick Active to archive it instead.');
+  closeModal();
+  if (kind === 'retainers') await putMany('projects', S.projects.filter(p => p.retainerId === id).map(p => Object.assign({}, p, { retainerId: null })));
+  await del(kind, id);
+}
+/* ---------- invoices ---------- */
+let draft = null;
+function qtyText(l) { return l.type === 'retainer' || l.type === 'discount' ? String(l.qty) : fmtH(num(l.qty)); }
+function payHtml(i, mon) {
+  const ps = (i.payments || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  let h = ps.map(p => '<div><span>Paid ' + fmtDate(p.date) + (p.method ? ' \u00b7 ' + esc(p.method) : '') + '</span><span class="num">-' + mon(num(p.amount)) + '</span></div>').join('');
+  if (!ps.length && i.status === 'paid') h = '<div><span>Paid' + (i.paidDate ? ' ' + fmtDate(i.paidDate) : '') + '</span><span class="num">-' + mon(num(i.total)) + '</span></div>';
+  if (i.carriedTo) { const t = byId(S.invoices, i.carriedTo); return h + '<div><span>Unpaid balance carried to ' + esc(t ? t.number : 'a later invoice') + '</span><span class="num">-' + mon(num(i.carriedAmount)) + '</span></div><div class="grand"><span>Balance due</span><span class="num">' + mon(0) + '</span></div>'; }
+  if (i.status === 'draft' || i.status === 'void') return '';
+  return h + '<div class="grand"><span>Balance due</span><span class="num">' + mon(balanceOf(i)) + '</span></div>';
+}
+function detailsSorted(l) {
+  return (l.details || []).slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+}
+function detailDesc(d) {
+  const task = String((d && d.task) || '').trim(), notes = String((d && d.notes) || '').trim();
+  if (task && notes) return task + '\n' + notes;
+  return task || notes;
+}
+function detailsTable(l) {
+  const ds = detailsSorted(l);
+  if (!ds.length) return '';
+  return '<table class="entries"><thead><tr><th>Date</th><th class="r">Time</th><th>Description</th></tr></thead><tbody>' +
+    ds.map(d => '<tr><td class="mono">' + fmtDate(d.date) + '</td><td class="r num">' + fmtH(num(d.hours)) + '</td><td class="pre">' + esc(detailDesc(d)) + '</td></tr>').join('') +
+    '</tbody></table>';
+}
+function detailRow(l, cols) {
+  const t = detailsTable(l);
+  return t ? '<tr class="det"><td colspan="' + cols + '">' + t + '</td></tr>' : '';
+}
+function paperHtml(i) {
+  const s = settings(), c = byId(S.clients, i.clientId) || { name: 'Deleted client' }, mon = n => money(n, curOf(i.clientId));
+  const lineRow = l => '<tr><td>' + esc(l.desc) + '</td><td class="r num">' + qtyText(l) + '</td><td class="r num">' + mon(num(l.rate)) + '</td><td class="r num">' + mon(r2(num(l.qty) * num(l.rate))) + '</td></tr>';
+  let body = '', open = false;
+  const openLines = () => { if (!open) { body += '<div class="tablewrap"><table class="lines"><thead><tr><th>Description</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>'; open = true; } };
+  const closeLines = () => { if (open) { body += '</tbody></table></div>'; open = false; } };
+  (i.lines || []).forEach(l => { openLines(); body += lineRow(l); if (l.details && l.details.length) { closeLines(); body += detailsTable(l); } });
+  closeLines();
+  return '<div class="paper"><div class="row between" style="align-items:flex-start"><div><h2>INVOICE</h2><div class="mono">' + esc(i.number) + '</div></div><div style="text-align:right"><b>' + esc(s.bizName) + '</b><div class="pre">' + esc(s.address) + '</div><div>' + esc(s.email) + '</div></div></div>' +
+    '<div class="meta"><div><div class="eyebrow">Billed to</div><b>' + esc(c.name) + '</b><div class="pre">' + esc(c.address || '') + '</div><div>' + esc(c.contact || '') + '</div></div><div><div class="eyebrow">Issued</div>' + fmtDate(i.issueDate) + '<div class="eyebrow" style="margin-top:8px">Due</div>' + fmtDate(i.dueDate) + '</div><div><div class="eyebrow">Period</div>' + esc(monthLabel(i.month)) + '</div></div>' +
+    body +
+    '<div class="tot"><div><span>Subtotal</span><span class="num">' + mon(i.subtotal) + '</span></div>' + (num(i.taxRate) ? '<div><span>Tax (' + num(i.taxRate) + '%)</span><span class="num">' + mon(i.tax) + '</span></div>' : '') + '<div class="grand"><span>Total</span><span class="num">' + mon(i.total) + '</span></div>' + payHtml(i, mon) + '</div>' +
+    (s.payInfo ? '<div style="margin-top:18px"><div class="eyebrow">Payment</div><div class="pre">' + esc(s.payInfo) + '</div></div>' : '') +
+    (i.notes ? '<div style="margin-top:14px"><div class="eyebrow">Notes</div><div class="pre">' + esc(i.notes) + '</div></div>' : '') +
+    (s.footer ? '<div style="margin-top:18px;color:#5b6575">' + esc(s.footer) + '</div>' : '') + '</div>';
+}
+const PAPER_CSS = '@page{size:letter;margin:0.5in}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;font-size:13px;color:#1e2430;margin:0;padding:32px;background:#fff}.paper{max-width:780px;margin:0 auto}h2{font-size:26px;margin:0;letter-spacing:.02em}table{border-collapse:collapse;width:100%}table.lines th,table:not(.entries) th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#5b6575;padding:8px 10px;border-bottom:2px solid #1e2430}table.lines td,table:not(.entries) td{padding:9px 10px;border-bottom:1px solid #dde0e6;vertical-align:top}.r{text-align:right}.num,.mono{font-variant-numeric:tabular-nums;font-family:ui-monospace,Menlo,monospace}.meta{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:18px 0}.eyebrow{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#5b6575;font-weight:600}.row{display:flex;justify-content:space-between}.tot{margin-left:auto;width:280px;margin-top:12px}.tot div{display:flex;justify-content:space-between;padding:4px 0}.tot .grand{border-top:2px solid #1e2430;font-weight:700;font-size:16px;margin-top:4px;padding-top:8px}.pre{white-space:pre-wrap}.entries{margin:4px 0 14px}.entries thead{display:table-header-group}.entries tr{break-inside:avoid;page-break-inside:avoid}.entries th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#5b6575;padding:6px 10px;border-bottom:1px solid #1e2430;background:#fff}.entries td{padding:5px 10px;border-bottom:1px solid #e9ebef;vertical-align:top;font-size:12px;color:#4a5463}.entries th:nth-child(1),.entries td:nth-child(1){width:7.6em;white-space:nowrap}.entries th:nth-child(2),.entries td:nth-child(2){width:4.2em;white-space:nowrap}.entries td:nth-child(3){width:auto}';
+const invoiceDoc = i => '<!doctype html><html><head><meta charset="utf-8"><title>Invoice ' + esc(i.number) + (i.status === 'draft' ? ' (draft)' : '') + '</title><style>' + PAPER_CSS + '</style></head><body>' + paperHtml(i) + '</body></html>';
+function invoiceCsv(i) {
+  const c = byId(S.clients, i.clientId), head = ['Invoice', 'Client', 'Description', 'Qty', 'Rate', 'Amount', 'Currency'];
+  const rows = [];
+  (i.lines || []).forEach(l => {
+    rows.push([i.number, c ? c.name : '', l.desc, qtyText(l), num(l.rate).toFixed(2), r2(num(l.qty) * num(l.rate)).toFixed(2), curOf(i.clientId)]);
+    (l.details || []).forEach(d => rows.push([i.number, '', '   ' + d.date + (d.task ? ' - ' + d.task : '') + (d.notes ? ': ' + d.notes.replace(/\s*\n\s*/g, ' / ') : ''), fmtH(num(d.hours)), '', '', '']));
+  });
+  rows.push([i.number, '', 'Total', '', '', num(i.total).toFixed(2), curOf(i.clientId)]);
+  (i.payments || []).forEach(p => rows.push([i.number, '', 'Payment received ' + p.date + (p.method ? ' (' + p.method + ')' : ''), '', '', (-num(p.amount)).toFixed(2), curOf(i.clientId)]));
+  if (i.status !== 'draft' && i.status !== 'void') rows.push([i.number, '', 'Balance due', '', '', balanceOf(i).toFixed(2), curOf(i.clientId)]);
+  return [head].concat(rows).map(r => r.map(csvCell).join(',')).join('\n');
+}
+function invoicePdf(i) {
+  const J = window.jspdf && window.jspdf.jsPDF; if (!J) return null;
+  const doc = new J({ unit: 'pt', format: 'letter' }), s = settings(), c = byId(S.clients, i.clientId) || { name: 'Deleted client' }, cur = curOf(i.clientId);
+  const clean = t => String(t == null ? '' : t).replace(/[\u2013\u2014]/g, '-').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u00a3/g, '\u00a3').replace(/[^\u0009\u000a\u0020-\u007e\u00a0-\u00ff\u20ac]/g, '?');
+  const mon = n => clean(money(n, cur)), L = 48, R = 564, W = R - L, H = 792, B = 54;
+  let y = 54;
+  const ink = [20, 38, 43], mute = [90, 109, 113], rule = [217, 224, 222];
+  const set = (sz, bold, col) => { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(sz); doc.setTextColor.apply(doc, col || ink); };
+  const need = (h, after) => { if (y + h > H - B) { doc.addPage(); y = 54; if (after) after(); } };
+  const wrap = (t, w) => doc.splitTextToSize(clean(t), w);
+  const hr = (col, wt) => { doc.setDrawColor.apply(doc, col); doc.setLineWidth(wt || 0.5); doc.line(L, y, R, y); };
+  // header
+  set(24, true); doc.text('INVOICE', L, y + 14); set(10, false, mute); doc.text(clean(i.number), L, y + 30);
+  set(11, true); doc.text(clean(s.bizName), R, y + 8, { align: 'right' });
+  set(9, false, mute); let hy = y + 22; wrap([s.address, s.email].filter(Boolean).join('\n'), 260).forEach(t => { doc.text(t, R, hy, { align: 'right' }); hy += 11; });
+  y = Math.max(y + 46, hy + 8) + 10;
+  // billed to / dates
+  const colX = [L, 330, 450];
+  set(8, true, mute); doc.text('BILLED TO', colX[0], y); doc.text('ISSUED', colX[1], y); doc.text('PERIOD', colX[2], y);
+  set(10, true); let by = y + 14; doc.text(clean(c.name), colX[0], by); set(9, false, mute);
+  wrap([c.address, c.contact].filter(Boolean).join('\n'), 250).forEach(t => { by += 11; doc.text(t, colX[0], by); });
+  set(10, false); doc.text(clean(fmtDate(i.issueDate)), colX[1], y + 14); doc.text(clean(monthLabel(i.month)), colX[2], y + 14);
+  set(8, true, mute); doc.text('DUE', colX[1], y + 34); set(10, false); doc.text(clean(fmtDate(i.dueDate)), colX[1], y + 48);
+  y = Math.max(by, y + 48) + 22;
+  // table header
+  const cq = 400, cr = 478, ca = R, dw = 290;
+  const thead = () => { set(8, true, mute); doc.text('DESCRIPTION', L, y); doc.text('QTY', cq, y, { align: 'right' }); doc.text('RATE', cr, y, { align: 'right' }); doc.text('AMOUNT', ca, y, { align: 'right' }); y += 6; hr(ink, 1.2); y += 14; };
+  thead();
+  (i.lines || []).forEach(l => {
+    const dl = wrap(l.desc, dw); need(dl.length * 12 + 10, thead);
+    set(10, false); dl.forEach((t, k) => { doc.text(t, L, y + k * 12); });
+    doc.text(clean(qtyText(l)), cq, y, { align: 'right' }); doc.text(mon(num(l.rate)), cr, y, { align: 'right' }); doc.text(mon(r2(num(l.qty) * num(l.rate))), ca, y, { align: 'right' });
+    y += dl.length * 12 + 2;
+    const ds = detailsSorted(l);
+    if (ds.length) {
+      const dateX = L + 10, timeX = dateX + 82, descX = timeX + 14, descW = R - descX;
+      const dhead = () => { set(8, true, mute); doc.text('DATE', dateX, y); doc.text('TIME', timeX, y, { align: 'right' }); doc.text('DESCRIPTION', descX, y); y += 5; hr(ink, 0.8); y += 11; };
+      need(28); dhead();
+      ds.forEach(d => {
+        const nl = wrap(detailDesc(d), descW);
+        const h = Math.max(10, (nl.length || 1) * 10) + 6;
+        if (y + h > H - B) { doc.addPage(); y = 54; dhead(); }
+        set(8.5, false, [68, 87, 91]);
+        doc.text(clean(fmtDate(d.date)), dateX, y);
+        doc.text(clean(fmtH(num(d.hours))), timeX, y, { align: 'right' });
+        (nl.length ? nl : ['']).forEach((t, k) => doc.text(t, descX, y + k * 10));
+        y += h;
+      });
+    }
+    y += 4; need(8); hr(rule, 0.5); y += 14;
+  });
+  // totals
+  const tl = [['Subtotal', mon(i.subtotal)]];
+  if (num(i.taxRate)) tl.push(['Tax (' + num(i.taxRate) + '%)', mon(i.tax)]);
+  tl.push(['Total', mon(i.total), true]);
+  const ps = (i.payments || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  ps.forEach(p => tl.push(['Paid ' + fmtDate(p.date) + (p.method ? ' - ' + p.method : ''), '-' + mon(num(p.amount))]));
+  if (!ps.length && i.status === 'paid') tl.push(['Paid' + (i.paidDate ? ' ' + fmtDate(i.paidDate) : ''), '-' + mon(num(i.total))]);
+  if (i.carriedTo) { const t = byId(S.invoices, i.carriedTo); tl.push(['Carried to ' + (t ? t.number : 'later invoice'), '-' + mon(num(i.carriedAmount))]); tl.push(['Balance due', mon(0), true]); }
+  else if (i.status !== 'draft' && i.status !== 'void') tl.push(['Balance due', mon(balanceOf(i)), true]);
+  need(tl.length * 16 + 20); y += 2;
+  tl.forEach(r => { if (r[2]) { doc.setDrawColor.apply(doc, ink); doc.setLineWidth(1.2); doc.line(350, y - 11, R, y - 11); } set(r[2] ? 11 : 10, !!r[2]); doc.text(clean(r[0]), 350, y); doc.text(r[1], R, y, { align: 'right' }); y += 16; });
+  // payment info, notes, footer
+  const block = (label, text) => { if (!text) return; const tw = wrap(text, W); need(tw.length * 12 + 26); y += 12; set(8, true, mute); doc.text(label, L, y); y += 13; set(10, false); tw.forEach(t => { doc.text(t, L, y); y += 12; }); };
+  block('PAYMENT', s.payInfo); block('NOTES', i.notes);
+  if (s.footer) { need(30); y += 18; set(10, false, mute); wrap(s.footer, W).forEach(t => { doc.text(t, L, y); y += 12; }); }
+  const n = doc.getNumberOfPages();
+  for (let p = 1; p <= n; p++) { doc.setPage(p); set(8, false, mute); doc.text(clean(i.number) + '  |  Page ' + p + ' of ' + n, R, H - 28, { align: 'right' }); }
+  return doc.output('arraybuffer');
+}
+function draftHtml() {
+  if (!draft) return '';
+  const lines = draft.base.lines.concat(draft.custom), t = totals(lines, settings().taxRate), mon = n => money(n, curOf(val('f-client')));
+  const rows = lines.map((l, k) => { const ci = k - draft.base.lines.length; return '<tr><td>' + esc(l.desc) + '</td><td class="r num">' + qtyText(l) + '</td><td class="r num">' + mon(num(l.rate)) + '</td><td class="r num">' + mon(r2(num(l.qty) * num(l.rate))) + '</td><td class="actions">' + (ci >= 0 ? '<button class="btn ghost sm" data-act="draft-del" data-i="' + ci + '" aria-label="Remove line">✕</button>' : '') + '</td></tr>' + detailRow(l, 5); }).join('');
+  return (lines.length ? '<div class="tablewrap"><table><thead><tr><th>Description</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th><th></th></tr></thead><tbody>' + rows +
+    '<tr class="total"><td colspan="3">Subtotal' + (num(settings().taxRate) ? ' · tax ' + num(settings().taxRate) + '% ' + mon(t.tax) + ' · total' : '') + '</td><td class="r num">' + mon(num(settings().taxRate) ? t.total : t.subtotal) + '</td><td></td></tr></tbody></table></div>' : emptyState('Nothing to bill for this client and month', 'Time already on an invoice is not billed twice. Add a custom line below if you need one.'));
+}
+function refreshDraft(keepDue) {
+  if (!draft) return;
+  const cid = val('f-client'), m = val('f-month') || UI.month;
+  draft.base = buildInvoice(cid, m, chk('f-earlier'), chk('f-bal'), val('f-mode') || 'hourly');
+  const el = $('#f-preview'); if (el) el.innerHTML = draftHtml();
+  const c = byId(S.clients, cid), terms = c && c.terms != null && c.terms !== '' ? num(c.terms) : settings().terms;
+  const due = document.getElementById('f-due'); if (due && val('f-issue') && !(keepDue && due.value)) due.value = addDays(val('f-issue'), terms);
+}
+function invoiceForm(clientId, eid, mode) {
+  const ei = eid ? byId(S.invoices, eid) : null;
+  editId = ei ? ei.id : null;
+  const cid = ei ? ei.clientId : clientId || (S.clients.find(c => c.active !== false) || {}).id;
+  if (!cid) return toast('Add a client first.');
+  draft = { base: { lines: [], entryIds: [] }, custom: ei ? (ei.lines || []).filter(l => l.type === 'custom') : [], editId };
+  openModal(ei ? 'Edit draft ' + ei.number : 'New invoice',
+    '<div class="grid"><label class="f">Client<select id="f-client"' + (ei ? ' disabled' : '') + '>' + clientOptions(cid) + '</select></label><label class="f">Month<input id="f-month" type="month" value="' + esc(ei ? ei.month : UI.month) + '"></label><label class="f">Issue date<input id="f-issue" type="date" value="' + esc(ei ? ei.issueDate : today()) + '"></label><label class="f">Due date<input id="f-due" type="date" value="' + esc(ei ? ei.dueDate : '') + '"></label></div>' +
+    '<label class="f">Invoice type<select id="f-mode"' + (ei ? ' disabled' : '') + '><option value="hourly"' + (mode !== 'retainer' && !(ei && ei.mode === 'retainer') ? ' selected' : '') + '>Hourly time, with credit for retainer hours (retainer fee is invoiced separately)</option><option value="retainer"' + (mode === 'retainer' || (ei && ei.mode === 'retainer') ? ' selected' : '') + '>Retainer fee only</option></select></label>' +
+    '<label class="f check"><input id="f-earlier" type="checkbox" checked> Include earlier unbilled hourly time</label>' +
+    '<label class="f check"><input id="f-bal" type="checkbox" checked> Carry forward unpaid balances from earlier invoices</label>' +
+    '<div id="f-preview"></div>' +
+    '<div class="eyebrow">Add a line (expense, discount, adjustment)</div><div class="grid"><label class="f">Description<input id="f-cd"></label><label class="f">Qty<input id="f-cq" inputmode="decimal" value="1"></label><label class="f">Rate ($, negative for a credit)<input id="f-cr" inputmode="decimal"></label><div class="row" style="align-items:flex-end"><button class="btn" data-act="draft-add">Add line</button></div></div>' +
+    '<label class="f">Notes on the invoice<textarea id="f-inotes">' + esc(ei ? ei.notes || '' : '') + '</textarea></label>',
+    '<button class="btn" data-act="close-modal">Cancel</button><button class="btn primary" data-act="save-invoice">' + (ei ? 'Save changes' : 'Save as draft') + '</button>', true);
+  if (ei) {
+    const bl = (ei.lines || []).some(l => l.type === 'balance'); document.getElementById('f-bal').checked = bl;
+    document.getElementById('f-earlier').checked = true;
+  }
+  refreshDraft(true);
+}
+async function saveInvoice() {
+  if (!draft) return;
+  const eid = draft.editId, old = eid ? byId(S.invoices, eid) : null;
+  const cid = old ? old.clientId : val('f-client'), lines = draft.base.lines.concat(draft.custom);
+  if (!lines.length) return toast('Nothing to invoice yet.');
+  const t = totals(lines, settings().taxRate), eids = draft.base.entryIds.slice();
+  const carried = lines.filter(l => l.type === 'balance').map(l => byId(S.invoices, l.sourceId)).filter(Boolean).map(o => Object.assign({}, o, { carriedTo: eid || null, carriedAmount: carryBal(o) }));
+  const inv = Object.assign({}, old || {}, { id: eid || uid('i'), number: old ? old.number : nextInvoiceNumber(), clientId: cid, month: val('f-month') || UI.month, issueDate: val('f-issue') || today(), dueDate: val('f-due') || today(), status: 'draft', mode: val('f-mode') || 'hourly', lines, entryIds: eids, taxRate: settings().taxRate, subtotal: t.subtotal, tax: t.tax, total: t.total, notes: val('f-inotes').trim() });
+  carried.forEach(o => { o.carriedTo = inv.id; });
+  closeModal();
+  await put('invoices', inv);
+  // time and carried balances that dropped off an edited draft become available again
+  await putMany('entries', S.entries.filter(e => e.invoiceId === inv.id && eids.indexOf(e.id) < 0).map(e => { const n = Object.assign({}, e); delete n.invoiceId; return n; }));
+  await putMany('entries', S.entries.filter(e => eids.indexOf(e.id) > -1 && e.invoiceId !== inv.id).map(e => Object.assign({}, e, { invoiceId: inv.id })));
+  const dropped = S.invoices.filter(o => o.carriedTo === inv.id && !carried.some(c => c.id === o.id)).map(o => { const n = Object.assign({}, o); delete n.carriedTo; delete n.carriedAmount; return n; });
+  if (dropped.length) await putMany('invoices', dropped);
+  if (carried.length) await putMany('invoices', carried);
+  UI.tab = 'invoices'; render(); viewInvoice(inv.id);
+}
+function payListHtml(i) {
+  const ps = i.payments || [];
+  if (!ps.length) return '';
+  const cur = curOf(i.clientId);
+  return '<div class="panel" style="margin-top:14px"><header><h3>Payments received</h3></header><div class="tablewrap"><table><thead><tr><th>Date</th><th>Method</th><th>Reference</th><th class="r">Amount</th><th></th></tr></thead><tbody>' + ps.map(p => '<tr><td>' + fmtDate(p.date) + '</td><td>' + esc(p.method || '') + '</td><td>' + esc(p.note || '') + '</td><td class="r num">' + money(num(p.amount), cur) + '</td><td class="actions"><button class="btn sm danger" data-act="pay-del" data-id="' + i.id + '" data-p="' + p.id + '">Remove</button></td></tr>').join('') + '</tbody></table></div></div>';
+}
+function payForm(id) {
+  const i = byId(S.invoices, id); if (!i) return;
+  const cur = curOf(i.clientId);
+  openModal('Record payment · ' + i.number,
+    '<div class="small muted">Balance due ' + money(balanceOf(i), cur) + ' of ' + money(num(i.total), cur) + '. A part payment keeps the invoice open; any unpaid amount can be carried onto the next invoice.</div>' +
+    '<div class="grid"><label class="f">Date received<input id="f-pdate" type="date" value="' + today() + '"></label><label class="f">Amount (' + cur + ')<input id="f-pamt" inputmode="decimal" value="' + balanceOf(i).toFixed(2) + '"></label>' +
+    '<label class="f">Method<select id="f-pmeth"><option>ACH</option><option>Wire</option><option>Check</option><option>Card</option><option>Equity / other</option></select></label><label class="f">Reference or note<input id="f-pnote" placeholder="Check number, transaction ID"></label></div>',
+    '<button class="btn" data-act="view-invoice" data-id="' + id + '">Cancel</button><button class="btn primary" data-act="pay-save" data-id="' + id + '">Save payment</button>');
+}
+async function savePayment(id) {
+  const i = byId(S.invoices, id); if (!i) return;
+  const amt = r2(num(val('f-pamt'))), date = val('f-pdate');
+  if (!(amt > 0)) return toast('Enter the amount received.');
+  if (!date) return toast('Enter the date received.');
+  if (amt > balanceOf(i) + 0.004) return toast('That is more than the balance due.');
+  const payments = (i.payments || []).concat([{ id: uid('p'), date, amount: amt, method: val('f-pmeth'), note: val('f-pnote').trim() }]);
+  await applyPayments(i, payments);
+  viewInvoice(id);
+}
+async function applyPayments(i, payments) {
+  const n = Object.assign({}, i, { payments });
+  const paid = r2(sum(payments.map(p => num(p.amount)))) >= num(i.total) - 0.004;
+  n.status = paid ? 'paid' : 'sent';
+  n.paidDate = paid ? payments.map(p => p.date).sort().pop() : '';
+  await put('invoices', n);
+}
+function viewInvoice(id) {
+  const i = byId(S.invoices, id); if (!i) return;
+  const st = invStatus(i);
+  let acts = '';
+  if (i.status === 'draft') acts = '<button class="btn danger" data-act="inv-delete" data-id="' + id + '">Delete draft</button><button class="btn" data-act="inv-edit" data-id="' + id + '">Edit draft</button><button class="btn primary" data-act="inv-sent" data-id="' + id + '">Mark as sent</button>';
+  else if (i.status === 'sent' || i.status === 'paid') {
+    acts = '<button class="btn danger" data-act="inv-void" data-id="' + id + '">Void</button>';
+    if (i.status === 'paid' && !(i.payments || []).length) acts += '<button class="btn" data-act="inv-unpaid" data-id="' + id + '">Mark as unpaid</button>';
+    if (balanceOf(i) > 0.004) acts += '<button class="btn primary" data-act="pay-form" data-id="' + id + '">Record payment</button>';
+  }
+  openModal('Invoice ' + i.number + ' · ' + st, paperHtml(i) + payListHtml(i) + (i.status === 'void' ? '' : mercuryPanel(i)),
+    '<button class="btn" data-act="inv-csv" data-id="' + id + '">Download CSV</button><button class="btn" data-act="inv-pdf" data-id="' + id + '">Download PDF</button><button class="btn" data-act="inv-html" data-id="' + id + '">Download invoice file</button><span class="spacer"></span>' + acts, true);
+}
+async function setInvStatus(id, status) {
+  const i = byId(S.invoices, id); if (!i) return;
+  await put('invoices', Object.assign({}, i, { status, paidDate: status === 'paid' ? today() : '' }));
+  viewInvoice(id);
+}
+async function releaseInvoice(i) {
+  const src = S.invoices.filter(o => o.carriedTo === i.id);
+  if (src.length) await putMany('invoices', src.map(o => { const n = Object.assign({}, o); delete n.carriedTo; delete n.carriedAmount; return n; }));
+  await putMany('entries', S.entries.filter(e => e.invoiceId === i.id).map(e => { const n = Object.assign({}, e); delete n.invoiceId; return n; }));
+}
+
+/* ---------- exports ---------- */
+function exportEntries() {
+  const rows = S.entries.filter(e => monthKey(e.date) === UI.month).sort((a, b) => a.date.localeCompare(b.date));
+  const head = ['Date', 'Client', 'Project', 'Task', 'Notes', 'Hours', 'Billable', 'Rate', 'Amount', 'Currency', 'Invoiced'];
+  const out = rows.map(e => { const p = byId(S.projects, e.projectId), c = p && byId(S.clients, p.clientId), inv = e.invoiceId && byId(S.invoices, e.invoiceId), rate = p ? resolveRate(p) : 0; return [e.date, c ? c.name : '', p ? p.name : '', e.task || '', e.notes || '', num(e.hours).toFixed(2), e.billable === false ? 'No' : 'Yes', rate.toFixed(2), e.billable === false ? '0.00' : r2(num(e.hours) * rate * (p ? netFactor(p) : 1)).toFixed(2), (c && c.currency) || 'USD', inv ? inv.number : (e.invoiceId ? 'Invoiced' : '')]; });
+  if (!out.length) return toast('No time entries in ' + monthLabel(UI.month) + '.');
+  saveFile('time-entries-' + UI.month + '.csv', [head].concat(out).map(r => r.map(csvCell).join(',')).join('\n'));
+}
+
+/* ---------- example data ---------- */
+async function loadExamples() {
+  const cm = today().slice(0, 7), pm = shiftMonth(cm, -1), p2m = shiftMonth(cm, -2), td = parseInt(today().slice(8), 10);
+  const ex = o => Object.assign({ example: true }, o);
+  const clients = [ex({ id: 'ex-c1', name: 'Acme Labs', contact: 'Alex Example', email: 'accounts@acme-labs.example', address: '100 Example Street\nSpringfield, ST 00000', rate: 325, terms: 30, active: true }),
+    ex({ id: 'ex-c2', name: 'Globex Corp', contact: 'Sam Sample', email: 'ap@globex.example', address: '200 Sample Avenue\nSpringfield, ST 00000', rate: 350, terms: 30, active: true }),
+    ex({ id: 'ex-c3', name: 'Initech Ltd', contact: 'Casey Placeholder', email: 'ap@initech.example', address: '300 Placeholder Road\nSpringfield, ST 00000', rate: 300, terms: 15, active: true })];
+  const rets = [ex({ id: 'ex-r1', clientId: 'ex-c1', name: 'Acme Labs advisory', fee: 6000, hours: 20, overageRate: 325, startMonth: shiftMonth(cm, -3), endMonth: '', active: true })];
+  const projs = [ex({ id: 'ex-p1', clientId: 'ex-c1', name: 'Strategy', retainerId: 'ex-r1', monthlyLimit: 12, rate: 0, active: true }),
+    ex({ id: 'ex-p2', clientId: 'ex-c1', name: 'Compliance review', retainerId: 'ex-r1', monthlyLimit: 10, rate: 0, active: true }),
+    ex({ id: 'ex-p3', clientId: 'ex-c2', name: 'Contract negotiation', retainerId: null, monthlyLimit: 25, rate: 350, active: true }),
+    ex({ id: 'ex-p4', clientId: 'ex-c3', name: 'Due diligence', retainerId: null, monthlyLimit: 10, rate: 0, active: true })];
+  const cur = [[1, 1, 2.5, 'Kickoff call'], [2, 3, 3, 'Proposal markup'], [3, 2, 1.5, 'Meeting prep'], [4, 4, 2, 'Document review'], [6, 3, 4, 'Working session'], [7, 1, 3, 'Research memo'], [8, 4, 3.5, 'Findings write-up'], [9, 3, 2.5, 'Draft agreement'], [10, 2, 2, 'Briefing document'], [13, 1, 4, 'Freedom-to-operate analysis'], [14, 4, 2.25, 'Call with sponsor'], [15, 3, 3, 'Revised terms'], [16, 1, 2, 'Strategy workshop'], [17, 2, 3.5, 'Pre-IND package outline'], [17, 4, 3, 'Follow-up questions'], [20, 3, 5, 'Closing documents']];
+  const prev = [[4, 3, 4, 'Background research'], [11, 3, 3.5, 'Draft proposal'], [18, 3, 5, 'Session prep'], [5, 4, 6, 'Contract review'], [19, 4, 4.5, 'Site visit follow-up'], [5, 1, 4, 'Claims review'], [12, 2, 3, 'Timeline planning']];
+  const old = [[5, 3, 6, 'Initial session'], [19, 3, 4, 'Proposal']];
+  let n = 0;
+  const mk = (m, d, p, h, note, extra) => ex(Object.assign({ id: 'ex-e' + (++n), projectId: 'ex-p' + p, date: m + '-' + pad(d), hours: h, notes: note, billable: true, created: n }, extra || {}));
+  const entries = cur.map(r => mk(cm, Math.min(r[0], td), r[1], r[2], r[3])).concat(prev.map(r => mk(pm, r[0], r[1], r[2], r[3]))).concat(old.map(r => mk(p2m, r[0], r[1], r[2], r[3], { invoiceId: 'ex-i1' })));
+  const oe = entries.filter(e => e.invoiceId).map(e => e.id), issue = addDays(monthEnd(p2m), 3);
+  const inv = [ex({ id: 'ex-i1', number: (settings().prefix || '') + '0001', clientId: 'ex-c2', month: p2m, issueDate: issue, dueDate: addDays(issue, 30), status: 'paid', paidDate: addDays(issue, 21), lines: [{ type: 'time', projectId: 'ex-p3', desc: 'Contract negotiation – ' + fmtDate(p2m + '-05') + ' – ' + fmtDate(p2m + '-19'), qty: 10, rate: 350, amount: 3500 }], entryIds: oe, taxRate: 0, subtotal: 3500, tax: 0, total: 3500, notes: '' })];
+  await putMany('clients', clients); await putMany('retainers', rets); await putMany('projects', projs); await putMany('entries', entries); await putMany('invoices', inv);
+  await put('meta', { id: 'welcome', dismissed: true });
+  toast('Example data loaded.');
+}
+async function clearExamples() {
+  takeSnapshot('Before clearing example data');
+  for (const k of ['entries', 'invoices', 'projects', 'retainers', 'clients']) await delMany(k, S[k].filter(x => x.example).map(x => x.id));
+  const t = timer(); if (t && t.running && !byId(S.projects, t.projectId)) await put('meta', { id: 'timer', running: false });
+  toast('Example data cleared.');
+}
+/* ---------- backups + safety copies ---------- */
+const LKEY = 'tbl.data.v1', SNAP = 'tbl.snap.', SNAP_MAX = 5;
+const COLLS_ALL = ['clients', 'projects', 'retainers', 'entries', 'invoices', 'meta'];
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
+const lsDel = k => { try { localStorage.removeItem(k); } catch (e) { } };
+const dayDiff = (a, b) => Math.round((parseYmd(b) - parseYmd(a)) / 864e5); // whole days from a to b
+function snapKeys() { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(SNAP) === 0) out.push(k); } } catch (e) { } return out.sort(); } // oldest first
+function listSnaps() {
+  return snapKeys().map(k => { try { const o = JSON.parse(lsGet(k)); return { key: k, at: o.at, reason: o.reason, counts: o.counts || {} }; } catch (e) { return { key: k, at: +k.slice(SNAP.length), reason: 'Unreadable', counts: {}, bad: true }; } }).reverse();
+}
+const hasData = d => ['clients', 'projects', 'entries', 'invoices'].some(k => d[k] && d[k].length);
+function takeSnapshot(reason) {
+  if (!hasData(S)) return false;
+  let at = Date.now(); while (lsGet(SNAP + at) != null) at++; // unique key even within the same millisecond
+  const counts = {}; COLLS_ALL.forEach(k => { counts[k] = S[k].length; });
+  const body = JSON.stringify({ at, reason, counts, data: S });
+  const keys = snapKeys();
+  while (keys.length >= SNAP_MAX) lsDel(keys.shift());
+  let ok = lsSet(SNAP + at, body);
+  while (!ok && keys.length) { lsDel(keys.shift()); ok = lsSet(SNAP + at, body); }
+  if (ok && reason === 'Daily') lsSet('tbl.snapday', today());
+  if (!ok && reason !== 'Daily') toast('Could not keep a safety copy (browser storage is full). Download a backup first.');
+  return ok;
+}
+function dailySnapshot() { if (lsGet('tbl.snapday') !== today()) takeSnapshot('Daily'); }
+const backupMeta = () => byId(S.meta, 'backup') || {};
+const daysSinceBackup = () => { const x = backupMeta().lastExport; return x ? dayDiff(ymd(new Date(x)), today()) : null; };
+function backupLabel() { const d = daysSinceBackup(); return d == null ? 'Never backed up' : d <= 0 ? 'Backed up today' : d === 1 ? 'Backed up yesterday' : 'Backed up ' + d + ' days ago'; }
+const backupDue = () => { const d = daysSinceBackup(); return hasData(S) && (d == null || d >= 7); };
+const backupPayload = () => JSON.stringify(Object.assign({ format: 'timebilling-backup', version: 1, exportedAt: new Date().toISOString() }, S), null, 2);
+async function backupNow(useDialog) {
+  const name = 'timebilling-backup-' + today() + '.json', data = backupPayload();
+  let ok = false;
+  if (useDialog && window.showSaveFilePicker) {
+    try {
+      const h = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'JSON backup', accept: { 'application/json': ['.json'] } }] });
+      const w = await h.createWritable(); await w.write(data); await w.close(); ok = true; toast('Backup saved as ' + h.name);
+    } catch (e) { if (e && e.name === 'AbortError') return false; ok = await saveFile(name, data); }
+  } else ok = await saveFile(name, data);
+  if (ok) await put('meta', Object.assign({}, backupMeta(), { id: 'backup', lastExport: new Date().toISOString(), lastFile: name }));
+  return ok;
+}
+async function askPersist() {
+  try { if (navigator.storage && navigator.storage.persist) { UI.persist = (await navigator.storage.persisted()) || (await navigator.storage.persist()); } else UI.persist = null; } catch (e) { UI.persist = null; }
+}
+function parseBackup(text) {
+  let d; try { d = JSON.parse(text); } catch (e) { throw new Error('That file is not valid JSON.'); }
+  if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('That file is not a searangebio-timebilling backup.');
+  if (d.data && typeof d.data === 'object' && !Array.isArray(d.data) && !d.clients) d = d.data; // a safety-copy wrapper
+  const out = {}; let found = 0;
+  for (const k of COLLS_ALL) {
+    if (d[k] == null) { out[k] = []; continue; }
+    if (!Array.isArray(d[k])) throw new Error('"' + k + '" in the file is not a list.');
+    const bad = d[k].findIndex(x => !x || typeof x !== 'object' || typeof x.id !== 'string' || !x.id);
+    if (bad > -1) throw new Error('Record ' + (bad + 1) + ' in "' + k + '" has no id.');
+    out[k] = d[k]; if (k !== 'meta') found++;
+  }
+  if (!found) throw new Error('No clients, projects, entries or invoices were found in that file.');
+  const badE = out.entries.filter(e => typeof e.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(e.date)).length;
+  if (badE) throw new Error(badE + ' time entries in the file have no valid date.');
+  return { data: out, exportedAt: d.exportedAt || null };
+}
+let pendingImport = null;
+function importPreview(p, label) {
+  pendingImport = p;
+  const row = k => '<tr><td>' + k.charAt(0).toUpperCase() + k.slice(1) + '</td><td class="r num">' + S[k].length + '</td><td class="r num">' + p.data[k].length + '</td></tr>';
+  openModal('Restore from backup', '<div><b>' + esc(label) + '</b>' + (p.exportedAt ? '<div class="small muted">Exported ' + esc(new Date(p.exportedAt).toLocaleString('en-US')) + '</div>' : '') + '</div>' +
+    '<div class="tablewrap"><table><thead><tr><th>Records</th><th class="r">Here now</th><th class="r">In file</th></tr></thead><tbody>' + ['clients', 'projects', 'retainers', 'entries', 'invoices'].map(row).join('') + '</tbody></table></div>' +
+    '<label class="f check"><input type="radio" name="imode" id="im-replace" checked> Replace everything here with the file</label>' +
+    '<label class="f check"><input type="radio" name="imode" id="im-merge"> Merge: add records from the file that are missing here, keep everything already here</label>' +
+    '<div class="small muted">A safety copy of your current data is taken first, so you can undo this from Settings → Your data.</div>',
+    '<button class="btn" data-act="close-modal">Cancel</button><button class="btn primary" data-act="import-apply">Restore</button>');
+}
+async function replaceAll(d) {
+  for (const k of COLLS_ALL) {
+    const next = (d[k] || []).map(x => Object.assign({}, x));
+    if (db) {
+      const gone = S[k].filter(x => !next.some(n => n.id === x.id)).map(x => x.id);
+      if (gone.length) await delMany(k, gone);
+      if (next.length) await putMany(k, next);
+    } else S[k] = next;
+  }
+  if (!db) { saveLocal(); render(); }
+}
+async function applyImport() {
+  const p = pendingImport; if (!p) return;
+  const merge = chk('im-merge'); closeModal(); pendingImport = null;
+  takeSnapshot(merge ? 'Before merging a backup' : 'Before restoring a backup');
+  let d = p.data;
+  if (merge) { d = {}; COLLS_ALL.forEach(k => { d[k] = S[k].concat(p.data[k].filter(x => !byId(S[k], x.id))); }); }
+  await replaceAll(d);
+  toast(merge ? 'Backup merged.' : 'Restored from backup.');
+}
+function readSnap(key) { try { const o = JSON.parse(lsGet(key)); return o && o.data ? Object.assign(o, { p: parseBackup(JSON.stringify(o.data)) }) : null; } catch (e) { return null; } }
+async function restoreSnap(key, btn) {
+  if (!arm(btn, 'Click again to restore')) return;
+  const o = readSnap(key); if (!o) return toast('That safety copy cannot be read.');
+  takeSnapshot('Before restoring a safety copy');
+  await replaceAll(o.p.data);
+  toast('Restored the safety copy from ' + new Date(o.at).toLocaleString('en-US') + '.');
+}
+function snapsHtml() {
+  const ss = listSnaps();
+  if (!ss.length) return '<div class="small muted">No safety copies yet. One is taken automatically each day you use the app.</div>';
+  return '<div class="tablewrap"><table><thead><tr><th>Taken</th><th>Why</th><th class="r hide-sm">Clients</th><th class="r hide-sm">Entries</th><th class="r hide-sm">Invoices</th><th></th></tr></thead><tbody>' + ss.map(s => '<tr><td>' + esc(new Date(s.at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })) + '</td><td>' + esc(s.reason || '') + '</td><td class="r num hide-sm">' + (s.counts.clients || 0) + '</td><td class="r num hide-sm">' + (s.counts.entries || 0) + '</td><td class="r num hide-sm">' + (s.counts.invoices || 0) + '</td><td class="actions">' + (s.bad ? pill('Unreadable', 'bad') : '<button class="btn sm" data-act="snap-dl" data-k="' + esc(s.key) + '">Download</button> <button class="btn sm" data-act="snap-restore" data-k="' + esc(s.key) + '">Restore</button>') + '</td></tr>').join('') + '</tbody></table></div>';
+}
+
+/* ---------- consulting reports ---------- */
+const monthsBack = (m, n) => { const out = []; for (let k = n - 1; k >= 0; k--) out.push(shiftMonth(m, -k)); return out; };
+const pctTxt = x => Math.round(x * 100) + '%';
+function utilization(months) {
+  const es = S.entries.filter(e => months.indexOf(monthKey(e.date)) > -1);
+  const tot = r2(sum(es.map(e => num(e.hours)))), bill = r2(sum(es.filter(e => e.billable !== false && !e.writtenOff).map(e => num(e.hours))));
+  return { tot, bill, non: r2(tot - bill), pct: tot > 0 ? bill / tot : 0 };
+}
+function wipRows() {
+  const end = monthEnd(UI.month), t = today();
+  return S.clients.map(c => {
+    const pids = S.projects.filter(p => p.clientId === c.id).map(p => p.id);
+    const es = S.entries.filter(e => pids.indexOf(e.projectId) > -1 && e.billable !== false && !e.invoiceId && !e.writtenOff && e.date <= end);
+    const oldest = es.map(e => e.date).sort()[0] || '';
+    return { c, hrs: r2(sum(es.map(e => num(e.hours)))), amt: unbilledAmount(c.id), oldest, age: oldest ? Math.max(0, dayDiff(oldest, t)) : 0 };
+  }).filter(r => r.hrs > 0 || r.amt > 0.004).sort((a, b) => b.amt - a.amt);
+}
+const AGE_LABELS = ['Current', '1–30 days', '31–60 days', '60+ days'];
+function agingRows() {
+  const t = today(), by = {};
+  S.invoices.forEach(i => {
+    const b = balanceOf(i); if (b <= 0.004) return;
+    const d = i.dueDate ? dayDiff(i.dueDate, t) : 0, k = d <= 0 ? 0 : d <= 30 ? 1 : d <= 60 ? 2 : 3;
+    const x = by[i.clientId] = by[i.clientId] || { c: byId(S.clients, i.clientId), cur: curOf(i.clientId), b: [0, 0, 0, 0], n: 0, tot: 0 };
+    x.b[k] = r2(x.b[k] + b); x.tot = r2(x.tot + b); x.n++;
+  });
+  return Object.keys(by).map(k => by[k]).sort((a, b) => b.tot - a.tot);
+}
+function billedLines(cid, months) {
+  return S.invoices.filter(i => i.clientId === cid && i.status !== 'void' && i.status !== 'draft').flatMap(i => (i.lines || []).filter(l => l.type !== 'balance' && l.type !== 'custom' && months.indexOf(l.month || i.month) > -1));
+}
+function effectiveRates(months) {
+  const inWin = e => months.indexOf(monthKey(e.date)) > -1, amt = l => r2(num(l.qty) * num(l.rate));
+  return S.clients.map(c => {
+    const pids = S.projects.filter(p => p.clientId === c.id).map(p => p.id);
+    const hrs = r2(sum(S.entries.filter(e => pids.indexOf(e.projectId) > -1 && inWin(e)).map(e => num(e.hours))));
+    const lines = billedLines(c.id, months), billed = r2(sum(lines.map(amt)));
+    const rets = S.retainers.filter(r => r.clientId === c.id).map(r => {
+      const lp = S.projects.filter(p => p.retainerId === r.id).map(p => p.id);
+      const h = r2(sum(S.entries.filter(e => lp.indexOf(e.projectId) > -1 && inWin(e)).map(e => num(e.hours))));
+      const b = r2(sum(lines.filter(l => l.retainerId === r.id).map(amt)));
+      return { r, h, b, rate: h > 0 ? r2(b / h) : null };
+    }).filter(x => x.h > 0 || x.b > 0);
+    return { c, hrs, billed, rets, rate: hrs > 0 ? r2(billed / hrs) : null, list: num(c.rate) || Math.max.apply(null, [0].concat(S.projects.filter(p => p.clientId === c.id && !p.retainerId && num(p.discountPct) < 100).map(p => num(p.rate)))) || num(settings().rate) };
+  }).filter(x => x.hrs > 0 || x.billed > 0).sort((a, b) => b.billed - a.billed);
+}
+function reportsExtra() {
+  const w = wipRows(), ag = agingRows();
+  const wr = w.map(r => '<tr><td><b>' + esc(r.c.name) + '</b>' + exPill(r.c) + '</td><td class="r num">' + fmtH(r.hrs) + '</td><td class="hide-sm">' + (r.oldest ? fmtDate(r.oldest) + (r.age > 45 ? ' ' + pill(r.age + ' days', 'warn') : '') : '–') + '</td><td class="r num">' + money(r.amt, curOf(r.c.id)) + '</td><td class="actions"><button class="btn sm" data-act="client-report" data-c="' + r.c.id + '">Report</button> <button class="btn primary sm" data-act="new-invoice" data-c="' + r.c.id + '">Create invoice</button></td></tr>').join('');
+  const tb = [0, 1, 2, 3].map(k => { const m = {}; ag.forEach(a => { m[a.cur] = r2((m[a.cur] || 0) + a.b[k]); }); return m; });
+  const tt = {}; ag.forEach(a => { tt[a.cur] = r2((tt[a.cur] || 0) + a.tot); });
+  const ar = ag.map(a => '<tr><td><b>' + esc(a.c ? a.c.name : 'Deleted client') + '</b><div class="small muted">' + a.n + ' open invoice' + (a.n > 1 ? 's' : '') + '</div></td>' + a.b.map((v, k) => '<td class="r num' + (k ? '' : ' hide-sm') + '">' + (v > 0.004 ? (k >= 2 ? '<span style="color:var(--bad)">' + money(v, a.cur) + '</span>' : money(v, a.cur)) : '–') + '</td>').join('') + '<td class="r num"><b>' + money(a.tot, a.cur) + '</b></td></tr>').join('');
+  return '<div class="panel"><header><div><h3>Unbilled work by client</h3><div class="small muted">Billable time not yet on an invoice, up to the end of ' + esc(monthLabel(UI.month)) + ', plus this month’s retainer fees.</div></div><button class="btn sm" data-act="client-report">Client time report</button></header>' +
+    (wr ? '<div class="tablewrap"><table><thead><tr><th>Client</th><th class="r">Unbilled hours</th><th class="hide-sm">Oldest unbilled</th><th class="r">Value</th><th></th></tr></thead><tbody>' + wr + '</tbody></table></div>' : emptyState('Everything is invoiced', 'No unbilled billable time up to ' + monthLabel(UI.month) + '.')) + '</div>' +
+    '<div class="panel"><header><div><h3>Invoice aging</h3><div class="small muted">Unpaid balances by how far past the due date they are, as of today.</div></div><span class="small muted">Outstanding <b class="mono">' + moneyMap(tt) + '</b></span></header>' +
+    (ar ? '<div class="tablewrap"><table><thead><tr><th>Client</th><th class="r hide-sm">' + AGE_LABELS[0] + '</th><th class="r">' + AGE_LABELS[1] + '</th><th class="r">' + AGE_LABELS[2] + '</th><th class="r">' + AGE_LABELS[3] + '</th><th class="r">Total</th></tr></thead><tbody>' + ar +
+      '<tr class="total"><td>Total</td>' + tb.map((m, k) => '<td class="r num' + (k ? '' : ' hide-sm') + '">' + moneyMap(m) + '</td>').join('') + '<td class="r num">' + moneyMap(tt) + '</td></tr></tbody></table></div>' : emptyState('Nothing outstanding', 'Every sent invoice is paid.')) + '</div>';
+}
+function rateHtml() {
+  const months = monthsBack(UI.month, 3), rows = effectiveRates(months);
+  const cell = (rate, list, cur) => rate == null ? '–' : money(rate, cur) + (list > 0 && rate < list * 0.9 ? '<br>' + pill(pctTxt(rate / list) + ' of rate', 'warn') : '');
+  const tr = rows.map(x => { const cur = curOf(x.c.id); return '<tr><td><b>' + esc(x.c.name) + '</b></td><td class="r num">' + fmtH(x.hrs) + '</td><td class="r num">' + money(x.billed, cur) + '</td><td class="r num">' + cell(x.rate, x.list, cur) + '</td><td class="r num hide-sm">' + (x.list ? money(x.list, cur) : '–') + '</td></tr>' +
+    x.rets.map(z => '<tr><td style="padding-left:24px"><span class="muted">Retainer ·</span> ' + esc(z.r.name) + '</td><td class="r num">' + fmtH(z.h) + '</td><td class="r num">' + money(z.b, cur) + '</td><td class="r num">' + cell(z.rate, overageRate(z.r), cur) + '</td><td class="r num hide-sm">' + money(overageRate(z.r), cur) + '</td></tr>').join(''); }).join('');
+  return '<div class="panel"><header><div><h3>Effective hourly rate</h3><div class="small muted">' + esc(monthLabel(months[0])) + ' to ' + esc(monthLabel(months[2])) + ': amount on sent or paid invoices for those months ÷ all hours worked. Expenses and carried balances are left out.</div></div></header>' +
+    (tr ? '<div class="tablewrap"><table><thead><tr><th>Client</th><th class="r">Hours</th><th class="r">Invoiced</th><th class="r">Per hour</th><th class="r hide-sm">Standard rate</th></tr></thead><tbody>' + tr + '</tbody></table></div>' : emptyState('No invoiced work yet', 'Once invoices are sent, this shows what each client really pays per hour you work.')) + '</div>';
+}
+/* month-end nudge */
+function nudgeMonth() {
+  const t = today(), m = t.slice(0, 7), d = parseInt(t.slice(8), 10), last = parseInt(monthEnd(m).slice(8), 10);
+  return d >= last - 2 ? m : d <= 5 ? shiftMonth(m, -1) : null;
+}
+const readyClients = m => S.clients.filter(c => c.active !== false && ['hourly', 'retainer'].some(mode => { const b = buildInvoice(c.id, m, true, false, mode); return b.lines.length && totals(b.lines, 0).subtotal > 0.004; }));
+
+/* ---------- client time report ---------- */
+function clientReportForm(cid) {
+  if (!S.clients.length) return toast('Add a client first.');
+  openModal('Client time report', '<label class="f">Client<select id="cr-client">' + clientOptions(cid || (wipRows()[0] || { c: {} }).c.id) + '</select></label>' +
+    '<div class="grid two"><label class="f">From<input id="cr-from" type="date" value="' + UI.month + '-01"></label><label class="f">To<input id="cr-to" type="date" value="' + monthEnd(UI.month) + '"></label></div>' +
+    '<label class="f check"><input id="cr-non" type="checkbox" checked> Include non-billable time</label>' +
+    '<div class="small muted">Hours by project with dates, tasks and notes, ready to attach to an invoice or keep on file.</div>',
+    '<button class="btn" data-act="close-modal">Cancel</button><button class="btn" data-act="client-report-html">Download summary (HTML)</button><button class="btn primary" data-act="client-report-csv">Download CSV</button>');
+}
+function clientReportData() {
+  const c = byId(S.clients, val('cr-client')), from = val('cr-from'), to = val('cr-to'), non = chk('cr-non');
+  if (!c) { toast('Choose a client.'); return null; }
+  if (!from || !to || from > to) { toast('Choose a valid date range.'); return null; }
+  const groups = S.projects.filter(p => p.clientId === c.id).sort(byName).map(p => {
+    const es = S.entries.filter(e => e.projectId === p.id && e.date >= from && e.date <= to && (non || e.billable !== false)).sort((a, b) => a.date.localeCompare(b.date) || (a.created || 0) - (b.created || 0));
+    return { p, es, hrs: r2(sum(es.map(e => num(e.hours)))), bill: r2(sum(es.filter(e => e.billable !== false).map(e => num(e.hours)))) };
+  }).filter(g => g.es.length);
+  if (!groups.length) { toast('No time for ' + c.name + ' in that range.'); return null; }
+  return { c, from, to, groups, hrs: r2(sum(groups.map(g => g.hrs))), bill: r2(sum(groups.map(g => g.bill))) };
+}
+const fileSlug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'client';
+const invNo = e => { const i = e.invoiceId && byId(S.invoices, e.invoiceId); return i ? i.number : e.invoiceId ? 'Invoiced' : ''; };
+function clientReportCsv() {
+  const r = clientReportData(); if (!r) return;
+  const rows = [['Client', 'Project', 'Date', 'Task', 'Notes', 'Hours', 'Billable', 'Invoice']];
+  r.groups.forEach(g => { g.es.forEach(e => rows.push([r.c.name, g.p.name, e.date, e.task || '', e.notes || '', num(e.hours).toFixed(2), e.billable === false ? 'No' : 'Yes', invNo(e)])); rows.push([r.c.name, g.p.name, '', '', 'Project subtotal', g.hrs.toFixed(2), g.bill.toFixed(2) + ' billable', '']); });
+  rows.push([r.c.name, '', '', '', 'Total ' + r.from + ' to ' + r.to, r.hrs.toFixed(2), r.bill.toFixed(2) + ' billable', '']);
+  saveFile('time-report-' + fileSlug(r.c.name) + '-' + r.from + '-to-' + r.to + '.csv', rows.map(x => x.map(csvCell).join(',')).join('\n'));
+}
+function clientReportHtml() {
+  const r = clientReportData(); if (!r) return;
+  const s = settings();
+  const body = r.groups.map(g => '<h3 style="margin:22px 0 6px">' + esc(g.p.name) + (g.p.code ? ' <span class="mono" style="color:#5b6575;font-weight:400">' + esc(g.p.code) + '</span>' : '') + '</h3><table><thead><tr><th>Date</th><th>Task / notes</th><th class="r">Hours</th></tr></thead><tbody>' +
+    g.es.map(e => '<tr><td class="mono" style="white-space:nowrap">' + esc(e.date) + '</td><td>' + (e.task ? '<b>' + esc(e.task) + '</b><br>' : '') + '<span class="pre">' + esc(e.notes || '') + '</span>' + (e.billable === false ? ' <i style="color:#5b6575">(non-billable)</i>' : '') + (invNo(e) ? ' <span style="color:#5b6575">· ' + esc(invNo(e)) + '</span>' : '') + '</td><td class="r num">' + fmtH(num(e.hours)) + '</td></tr>').join('') +
+    '<tr><td></td><td><b>Subtotal</b></td><td class="r num"><b>' + fmtH(g.hrs) + '</b></td></tr></tbody></table>').join('');
+  const doc = '<!doctype html><html><head><meta charset="utf-8"><title>Time report ' + esc(r.c.name) + '</title><style>' + PAPER_CSS + '</style></head><body><div class="paper"><div class="row"><div><h2>TIME REPORT</h2><div>' + esc(r.c.name) + '</div></div><div style="text-align:right"><b>' + esc(s.bizName) + '</b><div>' + esc(s.email) + '</div></div></div>' +
+    '<div class="meta"><div><div class="eyebrow">Period</div>' + fmtDate(r.from) + ' – ' + fmtDate(r.to) + '</div><div><div class="eyebrow">Total hours</div>' + fmtH(r.hrs) + '</div><div><div class="eyebrow">Billable hours</div>' + fmtH(r.bill) + '</div></div>' + body + '</div></body></html>';
+  saveFile('time-report-' + fileSlug(r.c.name) + '-' + r.from + '-to-' + r.to + '.html', doc);
+}
+
+/* ---------- Mercury ---------- */
+const M_STATUSES = ['Unpaid', 'Processing', 'Paid', 'Cancelled'];
+function normMStatus(s) {
+  const v = String(s || '').trim().toLowerCase(); if (!v) return '';
+  if (/^(paid|complete|completed|succeeded|settled)$/.test(v)) return 'Paid';
+  if (/^(cancel+ed|void|voided)$/.test(v)) return 'Cancelled';
+  if (/^(processing|pending|in_progress)$/.test(v)) return 'Processing';
+  if (/^(unpaid|open|sent|overdue|outstanding|due|draft)$/.test(v)) return v === 'draft' ? 'Draft' : 'Unpaid';
+  return v.charAt(0).toUpperCase() + v.slice(1);
+}
+const inMercury = i => !!(i.mercuryId || i.mercuryStatus);
+const mPill = i => MERCURY_ON && inMercury(i) ? ' ' + pill('Mercury' + (i.mercuryStatus ? ' · ' + i.mercuryStatus : ''), i.mercuryStatus === 'Paid' ? 'ok' : i.mercuryStatus === 'Cancelled' ? 'bad' : 'acc') : '';
+function mercuryPanel(i) {
+  if (!MERCURY_ON) return '';
+  const opts = [''].concat(M_STATUSES.indexOf(i.mercuryStatus) < 0 && i.mercuryStatus ? [i.mercuryStatus] : []).concat(M_STATUSES);
+  return '<div class="panel" style="margin-top:14px"><header><h3>Mercury</h3><span class="small muted">' + (i.mercurySyncedAt ? 'Last import ' + esc(fmtDate(ymd(new Date(i.mercurySyncedAt)))) : 'Enter these once the invoice exists in Mercury') + '</span></header><div class="body stack">' +
+    '<div class="grid"><label class="f">Mercury invoice ID<input id="m-id" value="' + esc(i.mercuryId || '') + '" placeholder="Paste from Mercury"></label><label class="f">Link<input id="m-url" value="' + esc(i.mercuryUrl || '') + '" placeholder="https://"></label><label class="f">Mercury status<select id="m-status">' + opts.map(o => '<option value="' + esc(o) + '"' + (o === (i.mercuryStatus || '') ? ' selected' : '') + '>' + esc(o || 'Not in Mercury') + '</option>').join('') + '</select></label></div>' +
+    (i.mercurySlug ? '<div class="small muted">Mercury slug <span class="mono">' + esc(i.mercurySlug) + '</span></div>' : '') +
+    '<div class="row">' + (/^https?:\/\//i.test(i.mercuryUrl || '') ? '<a class="btn sm" href="' + esc(i.mercuryUrl) + '" target="_blank" rel="noopener">Open in Mercury</a>' : '') + '<button class="btn sm" data-act="m-save" data-id="' + i.id + '">Save Mercury details</button><button class="btn sm primary" data-act="m-prep" data-id="' + i.id + '">Prepare for Mercury</button>' + (window.TB && !i.mercuryId && i.status !== 'void' && i.status !== 'paid' ? '<button class="btn sm" data-act="m-push" data-id="' + i.id + '">Push to Mercury (draft)</button>' : '') + '</div>' + (i.mercuryPushedAs === 'DontSend' ? '<div class="small muted">Created in Mercury by this app without emailing the client. Send it yourself, then mark it as sent here.</div>' : '') + '</div></div>';
+}
+async function mercuryPushPreview(id) {
+  if (!window.TB || typeof window.TB.request !== 'function') return toast('Push to Mercury is available on the hosted app.');
+  if (typeof window.TB.flush === 'function') { try { await window.TB.flush(); } catch (e) { } }
+  const r = await window.TB.request('GET', '/api/mercury/invoices/' + encodeURIComponent(id) + '/preview'), j = r.body || {};
+  if (r.status !== 200 || !j.ok) return toast(j.error || 'Could not prepare the Mercury invoice.');
+  const i = byId(S.invoices, id), p = j.payload, cur = p.currencyCode || 'USD', w = j.write || {};
+  const rows = p.lineItems.map(l => '<tr><td>' + esc(l.name) + '</td><td class="r num">' + esc(String(l.quantity)) + '</td><td class="r num">' + money(l.unitPrice, cur) + '</td><td class="r num">' + money(r2(l.quantity * l.unitPrice), cur) + '</td></tr>').join('');
+  const tot = r2(sum(p.lineItems.map(l => r2(l.quantity * l.unitPrice))));
+  const blockers = [!w.enabled && 'Mercury push is turned off on the server (MERCURY_WRITE_ENABLED).', !w.tokenConfigured && 'No Mercury read-write token is set.', !w.depositAccountConfigured && 'No Mercury deposit account is set.'].filter(Boolean);
+  openModal('Push ' + (i ? i.number : '') + ' to Mercury', 
+    '<div class="small muted">Mercury has no draft state. This creates the invoice in Mercury with email turned off ("DontSend"): the client is not emailed, but the invoice is live as Unpaid with a pay link. Payment by bank transfer (ACH or wire)' + (p.achDebitEnabled ? ' and ACH debit' : '') + '; no card. Mercury cannot take the PDF through its API, so download it here and send it with the invoice.</div>' +
+    (blockers.length ? '<div class="banner bad" style="margin:0">' + blockers.map(esc).join('<br>') + '</div>' : '') +
+    '<div class="tablewrap"><table><thead><tr><th>Line (as Mercury will show it)</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Amount</th></tr></thead><tbody>' + rows + '<tr class="total"><td colspan="3">Total</td><td class="r num">' + money(tot, cur) + '</td></tr></tbody></table></div>' +
+    (p.payerMemo ? '<label class="f">Memo to payer<textarea class="mono" rows="4" readonly>' + esc(p.payerMemo) + '</textarea></label>' : ''),
+    '<button class="btn" data-act="view-invoice" data-id="' + id + '">Back</button><span class="spacer"></span><button class="btn primary" data-act="m-push-go" data-id="' + id + '"' + (blockers.length ? ' disabled' : '') + '>Create in Mercury (not emailed)</button>');
+}
+async function mercuryPushGo(el) {
+  el.disabled = true; toast('Creating in Mercury…');
+  try {
+    const r = await window.TB.request('POST', '/api/mercury/invoices/' + encodeURIComponent(el.dataset.id) + '/push'), j = r.body || {};
+    if (typeof window.TB.pull === 'function') await window.TB.pull();
+    if (r.status !== 200 || !j.ok) { el.disabled = false; return toast(j.error || 'Mercury push failed.'); }
+    toast(j.already ? 'Already in Mercury, nothing created.' : j.linkedExisting ? 'Found this invoice number in Mercury and linked it. Nothing new was created.' : 'Created in Mercury, not emailed. Send it from Mercury when ready.');
+    viewInvoice(el.dataset.id);
+  } catch (e) { el.disabled = false; toast('Mercury push failed.'); }
+}
+function mercuryText(i) {
+  const c = byId(S.clients, i.clientId) || {}, f = n => r2(n).toFixed(2), L = [];
+  L.push('Customer: ' + (c.name || 'Deleted client'));
+  L.push('Customer email: ' + (c.email || '(none on file, add it on the client)'));
+  if (c.address) L.push('Customer address: ' + c.address.replace(/\s*\n\s*/g, ', '));
+  L.push('Invoice number: ' + i.number, 'Invoice date: ' + i.issueDate, 'Due date: ' + i.dueDate, 'Service period: ' + i.month + '-01 to ' + monthEnd(i.month), 'Currency: ' + curOf(i.clientId), '', 'Line items (description | qty | unit price | amount):');
+  (i.lines || []).forEach((l, k) => L.push((k + 1) + '. ' + l.desc + ' | ' + qtyText(l) + ' | ' + f(num(l.rate)) + ' | ' + f(num(l.qty) * num(l.rate))));
+  L.push('', 'Subtotal: ' + f(num(i.subtotal)));
+  if (num(i.taxRate)) L.push('Tax (' + num(i.taxRate) + '%): ' + f(num(i.tax)));
+  L.push('Total: ' + f(num(i.total)), '', 'Memo to payer: ' + (i.notes ? i.notes.replace(/\s*\n\s*/g, ' ') : 'Services for ' + monthLabel(i.month) + '. Itemised time is in the attached PDF.'));
+  return L.join('\n');
+}
+function mercuryPrep(id) {
+  const i = byId(S.invoices, id); if (!i) return;
+  const c = byId(S.clients, i.clientId) || {}, mon = n => money(n, curOf(i.clientId));
+  const fld = (l, v) => '<tr><td class="muted">' + l + '</td><td><b>' + esc(v) + '</b></td></tr>';
+  openModal('Prepare ' + i.number + ' for Mercury',
+    (i.status === 'draft' ? '<div class="banner" style="margin:0">This invoice is still a draft here. Mark it as sent once it is in Mercury.</div>' : '') +
+    '<div class="small muted">In Mercury, go to Invoicing → Create invoice and enter the details below. Attach the PDF so the client sees the itemised hours.</div>' +
+    '<div class="tablewrap"><table><tbody>' + fld('Customer', c.name || '') + fld('Billing email', c.email || '(none on file)') + fld('Invoice number', i.number) + fld('Invoice date', i.issueDate) + fld('Due date', i.dueDate) + fld('Service period', i.month + '-01 to ' + monthEnd(i.month)) + '</tbody></table></div>' +
+    '<div class="tablewrap"><table><thead><tr><th>Line item</th><th class="r">Qty</th><th class="r">Unit price</th><th class="r">Amount</th></tr></thead><tbody>' + (i.lines || []).map(l => '<tr><td>' + esc(l.desc) + '</td><td class="r num">' + qtyText(l) + '</td><td class="r num">' + mon(num(l.rate)) + '</td><td class="r num">' + mon(r2(num(l.qty) * num(l.rate))) + '</td></tr>').join('') +
+    (num(i.taxRate) ? '<tr><td colspan="3">Tax ' + num(i.taxRate) + '%</td><td class="r num">' + mon(i.tax) + '</td></tr>' : '') + '<tr class="total"><td colspan="3">Total</td><td class="r num">' + mon(i.total) + '</td></tr></tbody></table></div>' +
+    ((i.lines || []).some(l => num(l.rate) < 0) ? '<div class="small muted">If Mercury will not take a negative line, enter credits and discounts as a discount on the invoice instead. The total must still match.</div>' : '') +
+    '<label class="f">Everything as text<textarea id="m-text" class="mono" rows="9" readonly>' + esc(mercuryText(i)) + '</textarea></label>',
+    '<button class="btn" data-act="view-invoice" data-id="' + id + '">Back</button><span class="spacer"></span><button class="btn" data-act="m-copy">Copy details</button><button class="btn" data-act="inv-pdf" data-id="' + id + '">Download PDF</button><button class="btn primary" data-act="m-prep-go" data-id="' + id + '">Copy details + download PDF</button>', true);
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); toast('Copied to the clipboard.'); return true; } catch (e) { }
+  const ta = $('#m-text'); if (ta) { ta.focus(); ta.select(); try { if (document.execCommand('copy')) { toast('Copied to the clipboard.'); return true; } } catch (e) { } }
+  toast('Copy blocked here. Select the text box and copy it by hand.'); return false;
+}
+function parseMercury(text) {
+  let d; try { d = JSON.parse(text); } catch (e) { throw new Error('That is not valid JSON.'); }
+  const pick = (...vs) => { for (const v of vs) if (v != null && v !== '') return v; return null; };
+  const custs = {}; ((d && (d.customers || (d.data && d.data.customers))) || []).forEach(c => { if (c && c.id) custs[c.id] = c; });
+  let arr = Array.isArray(d) ? d : d && (d.invoices || (d.data && d.data.invoices) || d.data || d.items || d.results || (d.invoice ? [d.invoice] : (d.invoiceNumber || d.number ? [d] : null)));
+  if (!Array.isArray(arr)) throw new Error('No list of invoices found. Paste an array, or an object with an "invoices" list.');
+  const mnum = v => { if (v == null || v === '') return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[^0-9.\-]/g, '')); return isFinite(n) ? n : null; };
+  const dt = v => { if (!v) return ''; const t = String(v); if (/T\d/.test(t) && !/T00:00(:00(\.0+)?)?(Z|[+-]00:?00)$/.test(t)) { const x = new Date(t); if (!isNaN(x)) return ymd(x); } return t.slice(0, 10); }; // timestamps become your local date
+  const list = arr.filter(x => x && typeof x === 'object').map(x => {
+    const cu = (x.customer && typeof x.customer === 'object' ? x.customer : null) || custs[x.customerId] || {};
+    return { id: String(pick(x.id, x.invoiceId, x.invoice_id, x.uuid) || ''), number: String(pick(x.invoiceNumber, x.number, x.invoice_number, x.invoiceNo) || '').trim(), status: normMStatus(pick(x.status, x.state)), amount: mnum(pick(x.amount, x.total, x.totalAmount, x.amountDue)), amountPaid: mnum(pick(x.amountPaid, x.paidAmount, x.amount_paid)),
+      dueDate: dt(pick(x.dueDate, x.due_date)), paidAt: dt(pick(x.paidAt, x.paidDate, x.paid_at, x.paymentDate)), updatedAt: dt(pick(x.updatedAt, x.updated_at)), url: String(pick(x.url, x.link, x.invoiceUrl, x.payUrl, x.hostedUrl) || ''), slug: String(x.slug || ''),
+      customer: String(pick(x.customerName, x.customer_name, x.payerName, typeof x.customer === 'string' ? x.customer : null, cu.name) || ''), customerId: String(pick(x.customerId, x.customer_id, cu.id) || '') };
+  });
+  if (!list.length) throw new Error('The list has no invoices in it.');
+  return list;
+}
+const normNum = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const tailDigits = s => { const m = String(s || '').match(/(\d+)\s*$/); return m ? parseInt(m[1], 10) : null; };
+const normName = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+function sameClient(i, m) {
+  const c = byId(S.clients, i.clientId); if (!c) return false;
+  if (m.customerId && c.mercuryCustomerId && c.mercuryCustomerId === m.customerId) return true;
+  return !!m.customer && normName(c.name) === normName(m.customer);
+}
+function matchMercury(list) {
+  const live = S.invoices.filter(i => i.status !== 'void'), used = new Set();
+  const free = i => !used.has(i.id);
+  return list.map(m => {
+    let i = null, how = '';
+    if (m.id) { i = live.find(x => free(x) && x.mercuryId === m.id); if (i) how = 'Mercury ID'; }
+    if (!i && m.number) { i = live.find(x => free(x) && normNum(x.number) === normNum(m.number)); if (i) how = 'Invoice number'; }
+    const amtOk = x => m.amount != null && Math.abs(num(x.total) - m.amount) < 0.01;
+    if (!i && tailDigits(m.number) != null) { const c = live.filter(x => free(x) && !x.mercuryId && tailDigits(x.number) === tailDigits(m.number) && amtOk(x)); if (c.length === 1) { i = c[0]; how = 'Number digits + amount'; } }
+    if (!i && m.amount != null && (m.customer || m.customerId)) { const c = live.filter(x => free(x) && !x.mercuryId && amtOk(x) && sameClient(x, m)); if (c.length === 1) { i = c[0]; how = 'Client + amount'; } }
+    if (i) used.add(i.id);
+    return { m, i, how };
+  });
+}
+function mercuryPlan(row) {
+  const m = row.m, i = row.i; if (!i) return null;
+  const notes = [], n = Object.assign({}, i, { mercuryId: m.id || i.mercuryId || '', mercuryStatus: m.status || i.mercuryStatus || '', mercurySyncedAt: new Date().toISOString() });
+  if (m.url) n.mercuryUrl = m.url; if (m.slug) n.mercurySlug = m.slug;
+  if (m.amount != null && Math.abs(m.amount - num(i.total)) > 0.01) notes.push('Amount differs: Mercury ' + money(m.amount, curOf(i.clientId)) + ', here ' + money(num(i.total), curOf(i.clientId)));
+  if (i.status === 'draft' && m.status && m.status !== 'Cancelled' && m.status !== 'Draft') { n.status = 'sent'; notes.push('Mark as sent'); }
+  const target = m.status === 'Paid' ? (m.amountPaid != null ? m.amountPaid : m.amount != null ? m.amount : num(i.total)) : (m.amountPaid || 0);
+  const already = r2(sum((i.payments || []).filter(p => p.source === 'mercury').map(p => num(p.amount))));
+  const cap = i.carriedTo ? 0 : r2(num(i.total) - paidAmt(i));
+  const add = r2(Math.min(target - already, cap));
+  let pay = null;
+  if (add > 0.004) {
+    pay = { id: uid('p'), date: m.paidAt || m.updatedAt || today(), amount: add, method: 'Mercury', note: 'Mercury ' + (m.number || m.id), source: 'mercury', mercuryId: m.id };
+    n.payments = (i.payments || []).concat([pay]);
+    const paid = r2(sum(n.payments.map(p => num(p.amount)))) >= num(i.total) - 0.004;
+    n.status = paid ? 'paid' : 'sent'; n.paidDate = paid ? n.payments.map(p => p.date).sort().pop() : '';
+    notes.push('Record ' + money(add, curOf(i.clientId)) + ' payment' + (paid ? ' (paid in full)' : ''));
+  } else if (target - already > 0.004 && i.carriedTo) notes.push('Balance was carried to a later invoice here, so no payment added');
+  if (m.status === 'Cancelled' && balanceOf(i) > 0.004) notes.push('Cancelled in Mercury but still open here');
+  if (!notes.length) notes.push(i.mercuryStatus === n.mercuryStatus && i.mercuryId === n.mercuryId ? 'Up to date' : 'Save Mercury ID and status');
+  return { n, pay, notes };
+}
+
+async function syncFromMercury() {
+  if (!window.TB || typeof window.TB.request !== 'function') {
+    return toast('Sync from Mercury is available on the hosted app. You can still import a JSON list.');
+  }
+  toast('Syncing from Mercury…');
+  try {
+    const r = await window.TB.request('POST', '/api/mercury/sync');
+    if (typeof window.TB.pull === 'function') await window.TB.pull();
+    const j = r.body || {};
+    if (r.status === 401) return toast('Sign in again to sync.');
+    if (r.status !== 200 || j.ok === false) return toast(j.error || 'Mercury sync failed.');
+    if (j.skipped) return toast(j.reason === 'no token' ? 'Mercury is not configured on the server yet.' : 'Mercury sync skipped.');
+    const bits = [];
+    if (j.updated) bits.push('Updated ' + j.updated + ' invoice' + (j.updated === 1 ? '' : 's'));
+    if (j.payments) bits.push('recorded ' + j.payments + ' payment' + (j.payments === 1 ? '' : 's'));
+    if (j.unmatched) bits.push(j.unmatched + ' Mercury invoice' + (j.unmatched === 1 ? '' : 's') + ' not matched here');
+    if (j.issues && j.issues.length) bits.push(j.issues.length + ' need review');
+    toast(bits.length ? bits.join(', ') + '.' : 'Mercury is up to date.');
+    render();
+  } catch (e) { toast('Mercury sync failed.'); }
+}
+let mxRows = null;
+function mercuryImportForm() {
+  mxRows = null;
+  openModal('Import Mercury invoices', '<div class="small muted">Paste your invoice list from Mercury as JSON, or load a .json file. Invoices are matched to yours by invoice number, then by client and amount. Nothing changes until you click Apply, and a safety copy is taken first.</div>' +
+    '<textarea id="mx-text" class="mono" rows="8" placeholder=\'{"invoices":[{"id":"…","invoiceNumber":"INV-0001","status":"Paid","amount":3500,"updatedAt":"2026-10-21"}]}\'></textarea><div id="mx-preview"></div>',
+    '<button class="btn" data-act="import-file" data-p="mercury">Load file…</button><span class="spacer"></span><button class="btn" data-act="close-modal">Cancel</button><button class="btn" data-act="mx-preview">Preview matches</button><button class="btn primary" id="mx-apply" data-act="mx-apply" disabled>Apply</button>', true);
+}
+function mercuryPreview() {
+  let list; try { list = parseMercury(val('mx-text')); } catch (e) { mxRows = null; $('#mx-apply').disabled = true; $('#mx-preview').innerHTML = '<div class="banner bad" style="margin:0">' + esc(e.message) + '</div>'; return; }
+  mxRows = matchMercury(list);
+  const hit = mxRows.filter(r => r.i).length;
+  $('#mx-preview').innerHTML = '<div class="small"><b>' + hit + ' of ' + mxRows.length + '</b> Mercury invoices match invoices here.</div><div class="tablewrap"><table><thead><tr><th>Mercury</th><th class="r">Amount</th><th>Status</th><th>Matches</th><th>What happens</th></tr></thead><tbody>' +
+    mxRows.map(r => { const p = mercuryPlan(r); return '<tr><td><b class="mono">' + esc(r.m.number || '(no number)') + '</b><div class="small muted">' + esc(r.m.customer || '') + '</div></td><td class="r num">' + (r.m.amount != null ? money(r.m.amount, r.i ? curOf(r.i.clientId) : 'USD') : '–') + '</td><td>' + esc(r.m.status || '–') + '</td><td>' + (r.i ? '<b class="mono">' + esc(r.i.number) + '</b><div class="small muted">' + esc(r.how) + '</div>' : pill('No match', 'warn')) + '</td><td class="small">' + (p ? p.notes.map(esc).join('<br>') : 'Skipped. Not created in this app.') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  $('#mx-apply').disabled = !hit;
+}
+async function applyMercury() {
+  if (!mxRows) return;
+  const plans = mxRows.map(mercuryPlan).filter(Boolean); if (!plans.length) return toast('Nothing matched, so nothing changed.');
+  takeSnapshot('Before Mercury import');
+  const pays = plans.filter(p => p.pay).length;
+  const cl = {}; mxRows.forEach(r => { if (r.i && r.m.customerId) { const c = byId(S.clients, r.i.clientId); if (c && !c.mercuryCustomerId) cl[c.id] = Object.assign({}, c, { mercuryCustomerId: r.m.customerId }); } });
+  closeModal(); mxRows = null;
+  await putMany('invoices', plans.map(p => p.n));
+  if (Object.keys(cl).length) await putMany('clients', Object.keys(cl).map(k => cl[k]));
+  await put('meta', { id: 'mercury', lastImport: new Date().toISOString(), seen: plans.length });
+  UI.tab = 'invoices'; render();
+  toast('Updated ' + plans.length + ' invoice' + (plans.length > 1 ? 's' : '') + (pays ? ', recorded ' + pays + ' payment' + (pays > 1 ? 's' : '') : '') + '.');
+}
+function mercuryRecon() {
+  const live = S.invoices.filter(i => i.status !== 'draft' && i.status !== 'void');
+  const inM = live.filter(inMercury), out = live.filter(i => !inMercury(i) && !i.carriedTo && balanceOf(i) > 0.004);
+  const mPaid = inM.filter(i => i.mercuryStatus === 'Paid'), mOpen = inM.filter(i => i.mercuryStatus !== 'Paid' && i.mercuryStatus !== 'Cancelled');
+  const issues = [];
+  inM.forEach(i => {
+    if (i.mercuryStatus === 'Paid' && balanceOf(i) > 0.004) issues.push([i, 'Paid in Mercury, still open here']);
+    else if (i.mercuryStatus !== 'Paid' && i.mercuryStatus !== 'Cancelled' && invStatus(i) === 'paid' && !i.carriedTo) issues.push([i, 'Paid here, not paid in Mercury']);
+    else if (i.mercuryStatus === 'Cancelled' && balanceOf(i) > 0.004) issues.push([i, 'Cancelled in Mercury, still open here']);
+  });
+  out.forEach(i => issues.push([i, 'Not in Mercury yet']));
+  return { inM, out, mPaid, mOpen, issues };
+}
+function mercuryReconHtml() {
+  if (!MERCURY_ON) return '';
+  if (!S.invoices.some(i => i.status !== 'draft' && i.status !== 'void') && !byId(S.meta, 'mercury')) return '';
+  const r = mercuryRecon(), mm = byId(S.meta, 'mercury') || {};
+  const tot = l => { const m = {}; l.forEach(i => { const c = curOf(i.clientId); m[c] = r2((m[c] || 0) + num(i.total)); }); return moneyMap(m); };
+  const kpi = (l, n, v) => '<div class="kpi"><div class="eyebrow">' + l + '</div><div class="v">' + n + '</div><div class="small muted">' + v + '</div></div>';
+  const syncedAt = mm.lastSync || mm.lastImport;
+  const syncLabel = syncedAt ? 'Last synced ' + esc(new Date(syncedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : 'No Mercury sync yet';
+  return '<div class="panel"><header><div><h3>Mercury reconciliation</h3><div class="small muted">' + syncLabel + '</div></div><div class="row"><button class="btn sm primary" data-act="mercury-sync">Sync from Mercury</button><button class="btn sm" data-act="mercury-import">Import JSON</button></div></header>' +
+    '<div class="body"><div class="kpis">' + kpi('In Mercury', r.inM.length, tot(r.inM) + ' invoiced') + kpi('Unpaid in Mercury', r.mOpen.length, tot(r.mOpen)) + kpi('Paid in Mercury', r.mPaid.length, tot(r.mPaid)) + kpi('Open, not in Mercury', r.out.length, tot(r.out)) + '</div></div>' +
+    (r.issues.length ? '<div class="tablewrap"><table><thead><tr><th>Invoice</th><th>Client</th><th class="r">Balance here</th><th>Needs attention</th><th></th></tr></thead><tbody>' + r.issues.map(x => { const i = x[0], c = byId(S.clients, i.clientId); return '<tr><td><b class="mono">' + esc(i.number) + '</b></td><td>' + esc(c ? c.name : '') + '</td><td class="r num">' + money(balanceOf(i), curOf(i.clientId)) + '</td><td>' + pill(x[1], /^Not/.test(x[1]) ? '' : 'warn') + '</td><td class="actions"><button class="btn sm" data-act="view-invoice" data-id="' + i.id + '">Open</button></td></tr>'; }).join('') + '</tbody></table></div>' : '') + '</div>';
+}
+
+/* ---------- v3: time list, data check, bundled data ---------- */
+const EXTERNAL = 'external';
+const entryValue = e => { const p = byId(S.projects, e.projectId); if (!p || e.billable === false || e.writtenOff || activeRetainerFor(p, monthKey(e.date))) return 0; return r2(num(e.hours) * resolveRate(p) * netFactor(p)); };
+function entryStatus(e) {
+  if (e.writtenOff) return ['Written off', 'warn', 'wo'];
+  if (e.billable === false) return ['Non-billable', '', 'non'];
+  if (e.invoiceId === EXTERNAL) return ['Billed elsewhere', 'acc', 'inv'];
+  if (e.invoiceId) { const i = byId(S.invoices, e.invoiceId); return [i ? 'On ' + i.number + (i.status === 'draft' ? ' (draft)' : '') : 'Invoiced', i && i.status === 'draft' ? 'warn' : 'acc', 'inv']; }
+  return ['Unbilled', 'ok', 'unb'];
+}
+const viewToggle = () => '<span class="seg" role="group" aria-label="Time view"><button class="btn sm" data-act="tview" data-v="day" aria-pressed="' + (UI.tview !== 'list') + '">Day</button><button class="btn sm" data-act="tview" data-v="list" aria-pressed="' + (UI.tview === 'list') + '">List &amp; search</button></span>';
+function timeListRows() {
+  const f = UI.tf, q = (f.q || '').trim().toLowerCase();
+  let es = S.entries.filter(e => {
+    if (UI.tids) return UI.tids.indexOf(e.id) > -1;
+    if (f.range === 'month' && monthKey(e.date) !== UI.month) return false;
+    const p = byId(S.projects, e.projectId);
+    if (f.c && (!p || p.clientId !== f.c)) return false;
+    if (f.p && e.projectId !== f.p) return false;
+    if (f.s && entryStatus(e)[2] !== f.s) return false;
+    if (q) { const c = p && byId(S.clients, p.clientId); if ([e.notes, e.task, p && p.name, c && c.name, e.date].join(' ').toLowerCase().indexOf(q) < 0) return false; }
+    return true;
+  });
+  const k = f.sort || 'date', dir = f.dir || -1, pn = e => { const p = byId(S.projects, e.projectId), c = p && byId(S.clients, p.clientId); return (c ? c.name : '~') + ' ' + (p ? p.name : ''); };
+  es.sort((a, b) => dir * (k === 'hours' ? num(a.hours) - num(b.hours) : k === 'value' ? entryValue(a) - entryValue(b) : k === 'project' ? pn(a).localeCompare(pn(b)) : a.date.localeCompare(b.date) || (a.created || 0) - (b.created || 0)));
+  return es;
+}
+function renderTimeList() {
+  const f = UI.tf, es = timeListRows(), LIM = 400;
+  const st = [['', 'Any status'], ['unb', 'Unbilled'], ['inv', 'Invoiced'], ['non', 'Non-billable'], ['wo', 'Written off']];
+  const projSel = '<option value="">All projects</option>' + S.projects.filter(p => !f.c || p.clientId === f.c).sort((a, b) => { const ca = byId(S.clients, a.clientId), cb = byId(S.clients, b.clientId); return (ca ? ca.name : '').localeCompare(cb ? cb.name : '') || byName(a, b); }).map(p => { const c = byId(S.clients, p.clientId); return '<option value="' + p.id + '"' + (p.id === f.p ? ' selected' : '') + '>' + esc((f.c ? '' : (c ? c.name + ' \u2013 ' : '')) + p.name) + '</option>'; }).join('');
+  const th = (k, label, cls) => '<th class="' + (cls || '') + '"><button class="sortbtn" data-act="tsort" data-k="' + k + '">' + label + ((f.sort || 'date') === k ? ((f.dir || -1) > 0 ? ' \u25b2' : ' \u25bc') : '') + '</button></th>';
+  const rows = es.slice(0, LIM).map(e => {
+    const p = byId(S.projects, e.projectId), c = p && byId(S.clients, p.clientId), s = entryStatus(e), v = entryValue(e), locked = !!e.invoiceId;
+    return '<tr><td class="nowrap">' + esc(fmtDate(e.date)) + '</td><td><b>' + esc(p ? p.name : 'Missing project') + '</b><div class="muted small">' + esc(c ? c.name : '') + (e.task ? ' \u00b7 ' + esc(e.task) : '') + '</div>' + (e.notes ? '<div class="note">' + esc(e.notes) + '</div>' : '') + '</td><td class="r num">' + fmtH(num(e.hours)) + '</td><td class="r num hide-sm">' + (v ? money(v, curOf(p.clientId)) : '\u2013') + '</td><td class="hide-sm">' + pill(s[0], s[1]) + '</td><td class="actions">' + (locked ? '<span class="show-sm">' + pill(s[0], s[1]) + '</span>' : '<button class="btn sm" data-act="edit-entry" data-id="' + e.id + '">Edit</button>') + '</td></tr>';
+  }).join('');
+  const hrs = r2(sum(es.map(e => num(e.hours)))), bill = r2(sum(es.filter(e => e.billable !== false && !e.writtenOff).map(e => num(e.hours))));
+  const valBy = {}; es.forEach(e => { const v = entryValue(e); if (v) { const p = byId(S.projects, e.projectId), k = curOf(p.clientId); valBy[k] = r2((valBy[k] || 0) + v); } });
+  const filters = UI.tids ? '<div class="banner ex" style="margin:0"><div class="row between"><span>Showing ' + UI.tids.length + ' entr' + (UI.tids.length === 1 ? 'y' : 'ies') + ' from the data check' + (UI.tidsLabel ? ': ' + esc(UI.tidsLabel) : '') + '.</span><button class="btn sm" data-act="tl-clear">Show all entries</button></div></div>' :
+    '<div class="filters"><label class="f grow">Search<input id="tl-q" type="search" placeholder="Notes, task, client or project" value="' + esc(f.q || '') + '" autocomplete="off"></label>' +
+    '<label class="f">Client<select id="tl-c"><option value="">All clients</option>' + S.clients.slice().sort(byName).map(c => '<option value="' + c.id + '"' + (c.id === f.c ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></label>' +
+    '<label class="f">Project<select id="tl-p">' + projSel + '</select></label>' +
+    '<label class="f">Status<select id="tl-s">' + st.map(x => '<option value="' + x[0] + '"' + (x[0] === (f.s || '') ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></label>' +
+    '<label class="f">Dates<select id="tl-r"><option value="month"' + (f.range === 'month' ? ' selected' : '') + '>' + esc(monthLabel(UI.month)) + '</option><option value="all"' + (f.range !== 'month' ? ' selected' : '') + '>All dates</option></select></label>' +
+    ((f.q || f.c || f.p || f.s) ? '<div class="row" style="align-items:flex-end"><button class="btn sm ghost" data-act="tl-reset">Clear filters</button></div>' : '') + '</div>';
+  return '<div class="stack"><div class="panel"><header><div class="row"><h3>Time entries</h3>' + viewToggle() + '</div><div class="row"><button class="btn sm" data-act="tl-csv">Export these (CSV)</button><button class="btn primary sm" data-act="add-entry"' + (S.projects.some(p => p.active !== false) ? '' : ' disabled') + '>+ Add entry</button></div></header>' +
+    '<div class="body stack">' + filters + '<div class="small muted" id="tl-sum"><b class="mono">' + es.length + '</b> entries \u00b7 <b class="mono">' + fmtH(hrs) + '</b> h (' + fmtH(bill) + ' billable) \u00b7 unbilled-rate value <b class="mono">' + moneyMap(valBy) + '</b></div></div>' +
+    (es.length ? '<div class="tablewrap"><table class="tl"><thead><tr>' + th('date', 'Date') + th('project', 'Project / notes') + th('hours', 'Hours', 'r') + th('value', 'Value', 'r hide-sm') + '<th class="hide-sm">Status</th><th></th></tr></thead><tbody>' + rows +
+      (es.length > LIM ? '<tr><td colspan="6" class="muted small">Showing the first ' + LIM + ' of ' + es.length + '. Narrow the filters to see the rest.</td></tr>' : '') + '<tr class="total"><td>Total</td><td></td><td class="r num">' + fmtH(hrs) + '</td><td class="r num hide-sm">' + moneyMap(valBy) + '</td><td class="hide-sm"></td><td></td></tr></tbody></table></div>' : emptyState('No matching entries', 'Change the filters, or pick All dates.')) + '</div></div>';
+}
+function timeListCsv() {
+  const es = timeListRows(), q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const lines = [['Date', 'Client', 'Project', 'Task', 'Notes', 'Hours', 'Billable', 'Status', 'Value'].join(',')].concat(es.map(e => { const p = byId(S.projects, e.projectId), c = p && byId(S.clients, p.clientId); return [e.date, c ? c.name : '', p ? p.name : '', e.task || '', e.notes || '', fmtH(num(e.hours)), e.billable === false ? 'No' : 'Yes', entryStatus(e)[0], entryValue(e).toFixed(2)].map(q).join(','); }));
+  saveFile('timebilling-time-' + (UI.tf.range === 'month' ? UI.month : 'all') + '.csv', lines.join('\n') + '\n');
+}
+/* data check: read-only audit; every fix is a button the owner presses */
+function dataChecks() {
+  const out = [], t = today(), cut = addDays(t, -30), sp = settings();
+  const add = (lvl, title, text, btns) => out.push({ lvl, title, text, btns: btns || '' });
+  const showBtn = (ids, label) => ids.length ? '<button class="btn sm" data-act="dc-show" data-ids="' + ids.join(',') + '" data-l="' + esc(label) + '">Show ' + ids.length + ' entr' + (ids.length === 1 ? 'y' : 'ies') + '</button>' : '';
+  const openInv = i => '<button class="btn sm" data-act="view-invoice" data-id="' + i.id + '">Open ' + esc(i.number) + '</button>';
+  const hrsOf = es => fmtH(sum(es.map(e => num(e.hours))));
+  const live = e => e.billable !== false && !e.writtenOff;
+  // 1. billable time with no rate
+  S.projects.forEach(p => {
+    if (p.retainerId && byId(S.retainers, p.retainerId)) return;
+    const es = S.entries.filter(e => e.projectId === p.id && live(e)); if (!es.length || resolveRate(p) > 0) return;
+    const c = byId(S.clients, p.clientId), ub = es.filter(e => !e.invoiceId);
+    add('bad', 'No rate: ' + (c ? c.name : '?') + ' \u2013 ' + p.name, hrsOf(es) + ' billable hours (' + hrsOf(ub) + ' not yet invoiced) are worth $0 because neither the project nor the client has an hourly rate. Set a rate, or mark the time non-billable if it is internal.', '<button class="btn sm primary" data-act="edit-project" data-id="' + p.id + '">Set project rate</button>' + (c ? ' <button class="btn sm" data-act="edit-client" data-id="' + c.id + '">Set client rate</button>' : '') + ' ' + showBtn(ub.map(e => e.id), p.name + ', no rate'));
+  });
+  // 2. entries pointing at a missing project
+  const orphan = S.entries.filter(e => !byId(S.projects, e.projectId));
+  if (orphan.length) add('bad', orphan.length + ' entries point to a project that no longer exists', hrsOf(orphan) + ' hours cannot be billed or reported by client. Edit each entry and choose a project.', showBtn(orphan.map(e => e.id), 'missing project'));
+  // 3. invoice to entry links
+  const seen = {};
+  S.invoices.forEach(i => {
+    const ids = i.entryIds || [], miss = ids.filter(id => !byId(S.entries, id));
+    if (miss.length) add('bad', i.number + ' lists ' + miss.length + ' time entr' + (miss.length === 1 ? 'y' : 'ies') + ' that no longer exist', 'The invoice lines still show those hours, but the entries were deleted. Check the invoice is still right.', openInv(i));
+    const wrong = ids.map(id => byId(S.entries, id)).filter(e => e && e.invoiceId !== i.id);
+    if (wrong.length && i.status !== 'void') add('warn', i.number + ': ' + wrong.length + ' entries are not marked as on this invoice', 'They could be billed a second time. Open the invoice and save it again, or check the entries.', openInv(i) + ' ' + showBtn(wrong.map(e => e.id), 'not linked to ' + i.number));
+    ids.forEach(id => { (seen[id] = seen[id] || []).push(i.number); });
+  });
+  const dup = Object.keys(seen).filter(id => seen[id].length > 1);
+  if (dup.length) add('bad', dup.length + ' entries appear on more than one invoice', 'Invoices involved: ' + Array.from(new Set(dup.flatMap(id => seen[id]))).join(', ') + '. That time may have been billed twice.', showBtn(dup, 'on two invoices'));
+  const dangling = S.entries.filter(e => e.invoiceId && e.invoiceId !== EXTERNAL && !byId(S.invoices, e.invoiceId));
+  if (dangling.length) add('warn', dangling.length + ' entries are marked invoiced, but the invoice is gone', hrsOf(dangling) + ' hours are locked and will never be billed. If the invoice was deleted by mistake, restore a backup; otherwise edit the time.', showBtn(dangling.map(e => e.id), 'invoice missing'));
+  const hv = S.entries.filter(e => e.invoiceId === EXTERNAL);
+  if (hv.length) { const d = hv.map(e => e.date).sort(); add('info', hv.length + ' entries were billed outside this app', hrsOf(hv) + ' hours from ' + fmtDate(d[0]) + ' to ' + fmtDate(d[d.length - 1]) + ' are marked billed outside this app, so they never show as unbilled. Those invoices are not in this app, so they are not in Outstanding or aging.', showBtn(hv.map(e => e.id), 'billed elsewhere')); }
+  // 4. invoice arithmetic
+  S.invoices.forEach(i => {
+    if (i.status === 'void') return;
+    const tt = totals(i.lines || [], i.taxRate), badLine = (i.lines || []).filter(l => Math.abs(r2(num(l.qty) * num(l.rate)) - num(l.amount)) > 0.01);
+    if (Math.abs(tt.total - num(i.total)) > 0.01) add('bad', i.number + ': total does not match its lines', 'Lines add up to ' + money(tt.total, curOf(i.clientId)) + ' but the invoice total is ' + money(num(i.total), curOf(i.clientId)) + '.', openInv(i));
+    else if (badLine.length) add('warn', i.number + ': ' + badLine.length + ' line amount(s) do not equal quantity \u00d7 rate', 'Open the invoice and check the lines.', openInv(i));
+  });
+  // 5. gaps in numbering
+  const pre = sp.prefix || '', nums = S.invoices.map(i => { const m = String(i.number || '').match(/(\d+)$/); return m && String(i.number).indexOf(pre) === 0 ? parseInt(m[1], 10) : null; }).filter(n => n != null);
+  if (nums.length) { const mx = Math.max.apply(null, nums), gaps = []; for (let n = 1; n <= mx; n++) if (nums.indexOf(n) < 0) gaps.push(pre + String(n).padStart(4, '0')); if (gaps.length) add('warn', 'Missing invoice number' + (gaps.length > 1 ? 's' : '') + ': ' + gaps.join(', '), 'There is no invoice with ' + (gaps.length > 1 ? 'these numbers' : 'this number') + ' here. If one was issued elsewhere (or deleted), keep a note for your records; auditors and clients expect an unbroken sequence. If it was never issued, you can ignore this.', ''); }
+  const dn = {}; S.invoices.forEach(i => { dn[i.number] = (dn[i.number] || 0) + 1; }); Object.keys(dn).filter(k => dn[k] > 1).forEach(k => add('bad', 'Invoice number ' + k + ' is used ' + dn[k] + ' times', 'Give each invoice its own number.', ''));
+  // 6. old unbilled billable time
+  S.clients.forEach(c => {
+    const pids = S.projects.filter(p => p.clientId === c.id).map(p => p.id);
+    const es = S.entries.filter(e => pids.indexOf(e.projectId) > -1 && live(e) && !e.invoiceId && e.date < cut && !activeRetainerFor(byId(S.projects, e.projectId), monthKey(e.date)));
+    if (!es.length) return;
+    const v = r2(sum(es.map(entryValue))), old = es.map(e => e.date).sort()[0];
+    const eq = S.projects.filter(p => pids.indexOf(p.id) > -1 && num(p.discountPct) >= 100);
+    const why = v > 0 ? ' worth ' + money(v, c.currency) + '.' : eq.length ? ' The value is $0 because ' + eq.map(p => p.name).join(', ') + ' has a 100% discount' + (eq[0].discountNote ? ' (' + eq[0].discountNote + ')' : '') + '. Invoice it at $0 to keep a record for the client, or mark it non-billable.' : ' The value is $0 because there is no rate.';
+    add(v > 0 ? 'bad' : 'warn', c.name + ': ' + hrsOf(es) + ' billable hours unbilled for over 30 days', 'Oldest from ' + fmtDate(old) + ' (' + dayDiff(old, t) + ' days ago);' + why, '<button class="btn sm primary" data-act="new-invoice" data-c="' + c.id + '">Create invoice</button> ' + showBtn(es.map(e => e.id), c.name + ', unbilled over 30 days'));
+  });
+  // 7. drafts and carried balances
+  S.invoices.filter(i => i.status === 'draft').forEach(i => {
+    const carried = S.invoices.filter(o => o.carriedTo === i.id);
+    if (carried.length) add('warn', i.number + ' is a draft but holds a balance carried from ' + carried.map(o => o.number).join(', '), money(sum(carried.map(o => num(o.carriedAmount))), curOf(i.clientId)) + ' moved off ' + carried.map(o => o.number).join(', ') + ' onto this draft, so it is not counted in Outstanding or invoice aging until ' + i.number + ' is marked sent.', openInv(i));
+    const age = i.issueDate ? dayDiff(i.issueDate, t) : 0;
+    if (age > 7) add('warn', i.number + ' has been a draft for ' + age + ' days', 'Send it or delete it, so its time is billed.', openInv(i));
+    else add('info', i.number + ' is still a draft', money(num(i.total), curOf(i.clientId)) + ' for ' + ((byId(S.clients, i.clientId) || {}).name || '?') + ' (' + fmtH(sum((i.entryIds || []).map(id => num((byId(S.entries, id) || {}).hours)))) + ' h). Its time is locked to the draft and not shown as unbilled.', openInv(i));
+  });
+  S.invoices.filter(i => i.carriedTo && !byId(S.invoices, i.carriedTo)).forEach(i => add('bad', i.number + ' was carried to an invoice that no longer exists', 'Its balance of ' + money(num(i.carriedAmount), curOf(i.clientId)) + ' is hidden from Outstanding.', openInv(i)));
+  // 8. retainers referenced but missing
+  const rmiss = {};
+  S.invoices.forEach(i => (i.lines || []).forEach(l => { if (l.retainerId && !byId(S.retainers, l.retainerId)) (rmiss[l.retainerId] = rmiss[l.retainerId] || { inv: new Set(), lines: [], cid: i.clientId }).inv.add(i.number), rmiss[l.retainerId].lines.push(l); }));
+  Object.keys(rmiss).forEach(rid => {
+    const x = rmiss[rid], c = byId(S.clients, x.cid), fee = x.lines.find(l => l.type === 'retainer'), cr = x.lines.find(l => l.type === 'retcredit' || l.type === 'rethours');
+    const m = (fee && fee.desc.match(/\((\d+(?:\.\d+)?) hrs included\)/)), name = (fee || cr) && String((fee || cr).desc).split(' \u2013 ')[0];
+    UI.rguess = UI.rguess || {}; UI.rguess[rid] = { id: rid, clientId: x.cid, name: name || 'Retainer', fee: fee ? num(fee.rate) : 0, hours: m ? num(m[1]) : 0, overageRate: cr ? Math.abs(num(cr.rate)) : 0, startMonth: x.lines.map(l => l.month).filter(Boolean).sort()[0] || UI.month, active: true };
+    add('warn', 'Retainer missing for ' + (c ? c.name : '?'), Array.from(x.inv).join(' and ') + ' were billed against a retainer that is no longer set up (' + (name || rid) + (fee ? ', ' + money(num(fee.rate), curOf(x.cid)) + '/mo' : '') + (m ? ', ' + m[1] + ' h included' : '') + '). Until it is re-created and linked to the project, new months bill hourly and the Retainers report is empty. If the retainer has ended, ignore this.', '<button class="btn sm primary" data-act="dc-retainer" data-id="' + rid + '">Re-create retainer…</button>');
+  });
+  S.projects.filter(p => p.retainerId && !byId(S.retainers, p.retainerId)).forEach(p => add('warn', p.name + ' links to a retainer that does not exist', 'Edit the project and pick a retainer or None.', '<button class="btn sm" data-act="edit-project" data-id="' + p.id + '">Edit project</button>'));
+  // 9. odd entries
+  const big = S.entries.filter(e => num(e.hours) > 12 || num(e.hours) <= 0);
+  if (big.length) add('warn', big.length + ' entries have unusual hours (0 or over 12)', 'Check for typos.', showBtn(big.map(e => e.id), 'unusual hours'));
+  const sig = {}; S.entries.forEach(e => { const k = [e.date, e.projectId, num(e.hours), (e.notes || '').trim()].join('|'); (sig[k] = sig[k] || []).push(e.id); });
+  const dupE = Object.keys(sig).filter(k => sig[k].length > 1 && sig[k].some(Boolean)).flatMap(k => sig[k]);
+  if (dupE.length) add('warn', dupE.length + ' entries look like duplicates', 'Same date, project, hours and notes. Delete the extra copy if it was entered twice.', showBtn(dupE, 'possible duplicates'));
+  // 10. FYI: non-billable, gratis, written off
+  const non = S.entries.filter(e => e.billable === false);
+  if (non.length) { const by = {}; non.forEach(e => { const p = byId(S.projects, e.projectId), c = p && byId(S.clients, p.clientId), k = (c ? c.name : '?') + ' \u2013 ' + (p ? p.name : '?'); by[k] = r2((by[k] || 0) + num(e.hours)); }); add('info', hrsOf(non) + ' non-billable hours', Object.keys(by).sort((a, b) => by[b] - by[a]).map(k => k + ' ' + fmtH(by[k]) + ' h').join('; ') + '.', showBtn(non.map(e => e.id), 'non-billable')); }
+  const eqp = S.projects.filter(p => num(p.discountPct) >= 100); eqp.forEach(p => { const es = S.entries.filter(e => e.projectId === p.id && live(e)); if (es.length) add('info', p.name + ' (' + ((byId(S.clients, p.clientId) || {}).name || '') + ') is 100% discounted' + (p.discountNote ? ': ' + p.discountNote : ''), hrsOf(es) + ' billable hours here are worth ' + money(sum(es.map(e => num(e.hours) * resolveRate(p))), curOf(p.clientId)) + ' at the list rate but bill at $0.', showBtn(es.filter(e => !e.invoiceId).map(e => e.id), p.name)); });
+  const wo = S.entries.filter(e => e.writtenOff);
+  if (wo.length) add('info', hrsOf(wo) + ' hours written off', 'Worth ' + moneyMap(wo.reduce((m, e) => { const p = byId(S.projects, e.projectId); if (p) { const k = curOf(p.clientId); m[k] = r2((m[k] || 0) + num(e.hours) * resolveRate(p) * netFactor(p)); } return m; }, {})) + ' at your rates.', showBtn(wo.map(e => e.id), 'written off'));
+  // 11. client setup for emailing invoices
+  const noMail = S.clients.filter(c => c.active !== false && !c.email && S.invoices.some(i => i.clientId === c.id));
+  if (noMail.length) add('info', noMail.length + ' invoiced client' + (noMail.length > 1 ? 's have' : ' has') + ' no billing email', noMail.map(c => c.name).join(', ') + '. Add one if you plan to email invoices.', noMail.map(c => '<button class="btn sm" data-act="edit-client" data-id="' + c.id + '">' + esc(c.name) + '</button>').join(' '));
+  S.clients.filter(c => (c.currency || 'USD') !== 'USD').forEach(c => add('info', c.name + ' is billed in ' + c.currency, 'Its invoices show ' + money(0, c.currency).slice(0, -4) + ' amounts and are totalled separately from USD.', '<button class="btn sm" data-act="edit-client" data-id="' + c.id + '">Edit client</button>'));
+  if (!sp.payInfo) add('warn', 'No payment instructions', 'Invoices will not tell clients how to pay. Add them under Business and invoice defaults.', '');
+  const order = { bad: 0, warn: 1, info: 2 };
+  return out.sort((a, b) => order[a.lvl] - order[b.lvl]);
+}
+function dataCheckHtml() {
+  const list = dataChecks(), n = k => list.filter(x => x.lvl === k).length;
+  const lab = { bad: ['Fix', 'bad'], warn: ['Check', 'warn'], info: ['FYI', ''] };
+  return '<div class="panel" id="datacheck"><header><div><h3>Data check</h3><div class="small muted">Runs live on your records. It never changes anything by itself; each button opens the record so you can decide.</div></div><span class="row">' + (n('bad') ? pill(n('bad') + ' to fix', 'bad') : '') + (n('warn') ? pill(n('warn') + ' to check', 'warn') : '') + (n('info') ? pill(n('info') + ' FYI', '') : '') + '</span></header>' +
+    (list.length ? '<ul class="checks">' + list.map(x => '<li class="' + x.lvl + '"><div>' + pill(lab[x.lvl][0], lab[x.lvl][1]) + ' <b>' + esc(x.title) + '</b></div><div class="small">' + esc(x.text) + '</div>' + (x.btns ? '<div class="row">' + x.btns + '</div>' : '') + '</li>').join('') + '</ul>' : emptyState('Everything checks out', 'No missing rates, broken links or stale unbilled time.')) + '</div>';
+}
+function dataCheckBanner() {
+  const l = dataChecks(), b = l.filter(x => x.lvl === 'bad').length, w = l.filter(x => x.lvl === 'warn').length;
+  if (!b && !w) return '';
+  return '<div class="banner' + (b ? ' bad' : '') + '" style="margin:0"><div class="row between"><span><b>Data check:</b> ' + (b ? b + ' item' + (b > 1 ? 's' : '') + ' to fix' : '') + (b && w ? ', ' : '') + (w ? w + ' to check' : '') + '. These can make the numbers below wrong.</span><button class="btn sm" data-act="goto-check">Review</button></div></div>';
+}
+/* bundled data (only in the "loaded" copy of this file) */
+const SEED = (typeof window.TB_SEED === 'object' && window.TB_SEED) || null;
+const seedInfo = () => SEED ? { n: (SEED.entries || []).length, at: SEED.exportedAt ? new Date(SEED.exportedAt) : null } : null;
+const seedLabel = () => { const s = seedInfo(); return s.n + ' time entries' + (s.at ? ', backup of ' + s.at.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''); };
+
+/* ---------- settings + events ---------- */
+async function saveSettings() {
+  clearDirty();
+  const prev = settings();
+  await put('meta', Object.assign({}, prev, { id: 'settings', bizName: val('s-biz').trim() || 'My Business', email: val('s-email').trim(), address: val('s-addr').trim(), rate: num(val('s-rate')), terms: val('s-terms').trim() === '' ? 15 : num(val('s-terms')), taxRate: num(val('s-tax')), warnPct: Math.min(100, Math.max(1, num(val('s-warn')) || 80)), prefix: val('s-prefix').trim(), payInfo: val('s-pay').trim(), footer: val('s-foot').trim() }));
+  toast('Settings saved.');
+}
+function setMonth(m) {
+  UI.month = m;
+  UI.day = m === today().slice(0, 7) ? today() : m + '-01';
+  clearDirty(); render();
+}
+const A = {
+  'tview': el => { UI.tview = el.dataset.v; lsSet('tbl.tview', UI.tview); clearDirty(); render(); },
+  'tsort': el => { const f = UI.tf; if ((f.sort || 'date') === el.dataset.k) f.dir = -(f.dir || -1); else { f.sort = el.dataset.k; f.dir = el.dataset.k === 'project' ? 1 : -1; } render(); },
+  'tl-reset': () => { UI.tf = { range: UI.tf.range, sort: UI.tf.sort, dir: UI.tf.dir }; clearDirty(); render(); },
+  'tl-clear': () => { UI.tids = null; UI.tidsLabel = ''; render(); },
+  'tl-csv': timeListCsv,
+  'dc-show': el => { closeModal(); UI.tab = 'time'; UI.tview = 'list'; UI.tids = el.dataset.ids.split(','); UI.tidsLabel = el.dataset.l || ''; clearDirty(); render(); window.scrollTo(0, 0); },
+  'goto-check': () => { UI.tab = 'setup'; lsSet('tbl.tab', 'setup'); render(); const d = $('#datacheck'); if (d) d.scrollIntoView(); },
+  'dc-retainer': el => { const g = UI.rguess && UI.rguess[el.dataset.id]; if (g) retainerForm(Object.assign({ restore: true }, g)); },
+  'seed-restore': () => { try { importPreview(parseBackup(JSON.stringify(SEED)), 'Data bundled in this file (' + seedLabel() + ')'); } catch (e) { toast(e.message); } },
+  'seed-ok': () => { lsDel('tbl.seedBanner'); renderNotice(); },
+  'tab': el => { UI.tab = el.dataset.t; try { localStorage.setItem('tbl.tab', UI.tab); } catch (e) { } clearDirty(); render(); },
+  'day': el => { UI.day = el.dataset.d; UI.month = monthKey(UI.day); render(); },
+  'week': el => { UI.day = addDays(UI.day, 7 * num(el.dataset.n)); UI.month = monthKey(UI.day); render(); },
+  'goto-today': () => { UI.day = today(); UI.month = monthKey(UI.day); render(); },
+  'add-entry': () => entryForm(),
+  'edit-entry': el => { const e = byId(S.entries, el.dataset.id); if (e) entryForm(e); },
+  'del-entry': el => { if (arm(el, 'Confirm delete')) del('entries', el.dataset.id); },
+  'save-entry': el => saveEntry(el.dataset.id),
+  'start-timer': startTimer, 'stop-timer': stopTimer,
+  'discard-timer': el => { if (arm(el, 'Confirm discard')) put('meta', { id: 'timer', running: false }); },
+  'new-client': () => clientForm(), 'edit-client': el => clientForm(byId(S.clients, el.dataset.id)), 'save-client': el => saveClient(el.dataset.id),
+  'new-project': () => projectForm(), 'edit-project': el => projectForm(byId(S.projects, el.dataset.id)), 'save-project': el => saveProject(el.dataset.id),
+  'new-retainer': () => retainerForm(), 'edit-retainer': el => retainerForm(byId(S.retainers, el.dataset.id)), 'save-retainer': el => saveRetainer(el.dataset.id),
+  'del-record': el => deleteRecord(el.dataset.kind, el.dataset.id, el),
+  'save-settings': saveSettings,
+  'export-entries': exportEntries,
+  'export-all': () => backupNow(false),
+  'backup-save': () => backupNow(true),
+  'import-file': el => { const f = $('#file-in'); f.dataset.purpose = el.dataset.p || 'backup'; f.click(); },
+  'import-apply': applyImport,
+  'snap-now': () => { if (takeSnapshot('Taken by hand')) { toast('Safety copy taken.'); render(); } else if (!hasData(S)) toast('Nothing to copy yet.'); },
+  'snap-restore': el => restoreSnap(el.dataset.k, el),
+  'snap-dl': el => { const o = readSnap(el.dataset.k); if (!o) return toast('That safety copy cannot be read.'); saveFile('timebilling-safety-copy-' + ymd(new Date(o.at)) + '.json', JSON.stringify(Object.assign({ format: 'timebilling-backup', version: 1, exportedAt: new Date(o.at).toISOString() }, o.data), null, 2)); },
+  'remind-later': () => { lsSet('tbl.remindAfter', addDays(today(), 3)); renderNotice(); },
+  'nudge-go': el => { lsSet('tbl.nudged', el.dataset.m); UI.tab = 'invoices'; setMonth(el.dataset.m); },
+  'nudge-off': el => { lsSet('tbl.nudged', el.dataset.m); renderNotice(); },
+  'quick-add': el => entryForm({ date: UI.day, billable: true, projectId: el.dataset.p }),
+  'repeat-entry': el => { const e = byId(S.entries, el.dataset.id); if (e) entryForm({ date: UI.day, projectId: e.projectId, task: e.task, notes: e.notes, hours: e.hours, billable: e.billable }); },
+  'client-report': el => clientReportForm(el.dataset.c),
+  'client-report-csv': clientReportCsv, 'client-report-html': clientReportHtml,
+  'm-save': async el => { const i = byId(S.invoices, el.dataset.id); if (!i) return; await put('invoices', Object.assign({}, i, { mercuryId: val('m-id').trim(), mercuryUrl: val('m-url').trim(), mercuryStatus: val('m-status') })); toast('Mercury details saved.'); viewInvoice(i.id); },
+  'm-prep': el => mercuryPrep(el.dataset.id),
+  'm-push': el => mercuryPushPreview(el.dataset.id), 'm-push-go': el => mercuryPushGo(el),
+  'm-copy': () => copyText(val('m-text')),
+  'm-prep-go': async el => { await copyText(val('m-text')); A['inv-pdf'](el); },
+  'mercury-sync': syncFromMercury,
+  'mercury-import': mercuryImportForm, 'mx-preview': mercuryPreview, 'mx-apply': applyMercury,
+  'new-invoice': el => invoiceForm(el.dataset.c, null, el.dataset.m),
+  'view-invoice': el => viewInvoice(el.dataset.id),
+  'draft-add': () => {
+    const d = val('f-cd').trim(), q = num(val('f-cq')) || 1, r = num(val('f-cr'));
+    if (!d) return toast('Describe the line.'); if (!r) return toast('Enter a rate or amount.');
+    draft.custom.push({ type: 'custom', desc: d, qty: q, rate: r, amount: r2(q * r) });
+    ['f-cd', 'f-cr'].forEach(id => { const x = document.getElementById(id); if (x) x.value = ''; }); $('#f-cq').value = '1'; refreshDraft();
+  },
+  'draft-del': el => { draft.custom.splice(num(el.dataset.i), 1); refreshDraft(); },
+  'save-invoice': saveInvoice,
+  'inv-edit': el => invoiceForm(null, el.dataset.id),
+  'inv-sent': el => setInvStatus(el.dataset.id, 'sent'),
+  'pay-form': el => payForm(el.dataset.id),
+  'pay-save': el => savePayment(el.dataset.id),
+  'pay-del': async el => { if (!arm(el, 'Confirm remove')) return; const i = byId(S.invoices, el.dataset.id); await applyPayments(i, (i.payments || []).filter(p => p.id !== el.dataset.p)); viewInvoice(i.id); },
+  'inv-unpaid': el => setInvStatus(el.dataset.id, 'sent'),
+  'inv-void': async el => { if (!arm(el, 'Confirm void')) return; const i = byId(S.invoices, el.dataset.id); await releaseInvoice(i); await setInvStatus(i.id, 'void'); },
+  'inv-delete': async el => { if (!arm(el, 'Confirm delete')) return; const i = byId(S.invoices, el.dataset.id); closeModal(); await releaseInvoice(i); await del('invoices', i.id); },
+  'inv-pdf': el => { const i = byId(S.invoices, el.dataset.id), buf = invoicePdf(i); if (!buf) return toast('The PDF library did not load. Check your connection and reload.'); saveFile('Invoice-' + i.number + '.pdf', buf); },
+  'inv-html': el => { const i = byId(S.invoices, el.dataset.id); saveFile('Invoice-' + i.number + '.html', invoiceDoc(i)); },
+  'inv-csv': el => { const i = byId(S.invoices, el.dataset.id); saveFile('Invoice-' + i.number + '.csv', invoiceCsv(i)); },
+  'load-examples': loadExamples,
+  'dismiss-welcome': () => put('meta', { id: 'welcome', dismissed: true }),
+  'clear-examples': el => { if (arm(el, 'Click again to clear')) clearExamples(); },
+  'close-modal': closeModal
+};
+document.addEventListener('click', ev => {
+  const el = ev.target.closest('[data-act]'); if (!el) return;
+  const act = el.dataset.act;
+  if (act === 'scrim') { if (ev.target === el) closeModal(); return; }
+  if (el.disabled) return;
+  const fn = A[act]; if (fn) fn(el);
+});
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('#modal-root').firstChild) closeModal(); });
+const TLF = { 'tl-q': 'q', 'tl-c': 'c', 'tl-p': 'p', 'tl-s': 's', 'tl-r': 'range' };
+$('#view').addEventListener('input', ev => { const id = ev.target.id; if (TLF[id]) { UI.tf[TLF[id]] = ev.target.value; if (id === 'tl-c') UI.tf.p = ''; render(); return; } if (id) dirty[id] = true; });
+$('#view').addEventListener('change', ev => { const id = ev.target.id; if (TLF[id]) return; if (id === 't-goto') { if (ev.target.value) { UI.day = ev.target.value; UI.month = monthKey(UI.day); render(); } return; } if (id) dirty[id] = true; });
+$('#modal-root').addEventListener('input', ev => {
+  const id = ev.target.id;
+  if (id === 'f-hours' || id === 'f-date') entryHint(document.querySelector('[data-act="save-entry"]') && document.querySelector('[data-act="save-entry"]').dataset.id);
+  if (id === 'f-issue') refreshDraft();
+});
+$('#modal-root').addEventListener('change', ev => {
+  const id = ev.target.id;
+  if (id === 'f-proj') entryHint(document.querySelector('[data-act="save-entry"]').dataset.id);
+  if (id === 'f-client' && document.getElementById('f-ret')) { const r = $('#f-ret'); r.innerHTML = retOptions(ev.target.value, null); }
+  if (id === 'f-client' || id === 'f-month' || id === 'f-earlier' || id === 'f-bal' || id === 'f-mode') refreshDraft();
+});
+$('#file-in').addEventListener('change', async ev => {
+  const f = ev.target.files && ev.target.files[0], purpose = ev.target.dataset.purpose; if (!f) return;
+  let text = ''; try { text = await f.text(); } catch (e) { ev.target.value = ''; return toast('Could not read that file.'); }
+  ev.target.value = '';
+  if (purpose === 'mercury') { const ta = $('#mx-text'); if (ta) { ta.value = text; mercuryPreview(); } return; }
+  try { importPreview(parseBackup(text), f.name); } catch (e) { toast(e.message); }
+});
+$('#mprev').addEventListener('click', () => setMonth(shiftMonth(UI.month, -1)));
+$('#mnext').addEventListener('click', () => setMonth(shiftMonth(UI.month, 1)));
+$('#mnow').addEventListener('click', () => setMonth(today().slice(0, 7)));
+setInterval(tick, 1000);
+
+/* ---------- start up ---------- */
+async function init() {
+  $('#view').innerHTML = '<div class="empty">Loading your ledger…</div>';
+  let cl = null;
+  try { if (window.claude && window.claude.use) { db = await window.claude.use('db'); DL = await window.claude.use('downloads'); } } catch (e) { db = null; }
+  askPersist().then(() => { if (ready) render(); });
+  if (!db) { backend = 'local'; loadLocal(); ready = true; if (storeErrKind !== 'load') dailySnapshot(); render(); return; }
+  backend = 'db';
+  const COLLS = ['clients', 'projects', 'retainers', 'entries', 'invoices', 'meta'], waiting = new Set(COLLS);
+  let snapDone = false;
+  const go = () => { if (!ready) { ready = true; } render(); };
+  COLLS.forEach(k => {
+    db.collection(k).onSnapshot(snap => {
+      S[k] = snap.docs.map(d => Object.assign({}, d.data(), { id: d.id }));
+      waiting.delete(k); if (!waiting.size && !snapDone) { snapDone = true; dailySnapshot(); } if (!waiting.size || ready) go();
+    }, err => { waiting.delete(k); dbFail(err); if (!waiting.size) go(); });
+  });
+  setTimeout(() => { if (!ready) go(); }, 6000);
+}
+init();
+})();
+</script>
+
+</body></html>

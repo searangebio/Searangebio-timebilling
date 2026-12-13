@@ -1,0 +1,41 @@
+# Example Fly.io config. Copy to fly.toml and edit the [bracketed] values.
+# fly.toml is git-ignored so your app name and settings never get committed by accident.
+app = "[your-unique-app-name]"       # must be unique across Fly.io
+primary_region = "iad"               # pick the region closest to you (`fly platform regions`)
+
+[build]
+
+[env]
+  DATA_DIR = "/data"
+  BASE_URL = "https://[your-unique-app-name].fly.dev"   # or your custom domain
+  APP_TZ = "UTC"                      # e.g. America/New_York; used for the nightly backup hour
+  BACKUP_HOUR = "2"
+  KEEP_DAILY = "30"
+  KEEP_MONTHLY = "12"
+  GDRIVE_FOLDER_NAME = "searangebio-timebilling Backups"
+  # Secrets (SECRET_KEY, GOOGLE_CLIENT_ID/SECRET, BACKUP_KEY, ALLOWED_EMAILS, MERCURY_*) are NOT set here.
+  # Set them with `fly secrets set`; see README.
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"      # no scale-to-zero: the nightly backup runs inside the app
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "15s"
+    interval = "30s"
+    method = "GET"
+    path = "/healthz"
+    timeout = "5s"
+
+[[mounts]]
+  source = "billing_data"
+  destination = "/data"
+  initial_size = "1gb"
+  snapshot_retention = 5
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

@@ -1,0 +1,711 @@
+{
+  "format": "timebilling-backup",
+  "version": 1,
+  "exportedAt": "2026-11-03T18:00:00.000Z",
+  "clients": [
+    {
+      "id": "c1",
+      "name": "Acme Labs",
+      "rate": 250,
+      "currency": "USD",
+      "email": "billing@acme.example",
+      "terms": 15
+    },
+    {
+      "id": "c2",
+      "name": "Globex Bio",
+      "rate": 300,
+      "currency": "USD",
+      "email": "billing@globex.example",
+      "terms": 15
+    },
+    {
+      "id": "c3",
+      "name": "Initech Ltd",
+      "rate": 200,
+      "currency": "GBP",
+      "email": "billing@initech.example",
+      "terms": 15
+    },
+    {
+      "id": "c4",
+      "name": "Umbrella Ré Co",
+      "rate": 0,
+      "currency": "USD",
+      "email": "billing@umbrella.example",
+      "terms": 15
+    }
+  ],
+  "projects": [
+    {
+      "id": "p1",
+      "clientId": "c1",
+      "name": "Project 1 – advisory",
+      "rate": null,
+      "billable": true,
+      "retainerId": "r1"
+    },
+    {
+      "id": "p2",
+      "clientId": "c2",
+      "name": "Project 2 – advisory",
+      "rate": 275,
+      "billable": true,
+      "retainerId": ""
+    },
+    {
+      "id": "p3",
+      "clientId": "c3",
+      "name": "Project 3 – advisory",
+      "rate": null,
+      "billable": true,
+      "retainerId": ""
+    },
+    {
+      "id": "p4",
+      "clientId": "c4",
+      "name": "Project 4 – advisory",
+      "rate": 275,
+      "billable": true,
+      "retainerId": ""
+    },
+    {
+      "id": "p5",
+      "clientId": "c1",
+      "name": "Project 5 – advisory",
+      "rate": null,
+      "billable": true,
+      "retainerId": ""
+    },
+    {
+      "id": "p6",
+      "clientId": "c2",
+      "name": "Project 6 – advisory",
+      "rate": 275,
+      "billable": true,
+      "retainerId": ""
+    },
+    {
+      "id": "p7",
+      "clientId": "c3",
+      "name": "Project 7 – advisory",
+      "rate": null,
+      "billable": true,
+      "retainerId": ""
+    },
+    {
+      "id": "p8",
+      "clientId": "c4",
+      "name": "Project 8 – advisory",
+      "rate": 275,
+      "billable": true,
+      "retainerId": ""
+    }
+  ],
+  "retainers": [
+    {
+      "id": "r1",
+      "clientId": "c1",
+      "name": "Monthly retainer",
+      "amount": 5000,
+      "hours": 10,
+      "startMonth": "2026-09",
+      "active": true
+    }
+  ],
+  "entries": [
+    {
+      "id": "e0",
+      "date": "2026-09-01",
+      "projectId": "p1",
+      "hours": 1,
+      "notes": "Draft memo — review",
+      "billable": false,
+      "invoiceId": "i1",
+      "source": "external"
+    },
+    {
+      "id": "e1",
+      "date": "2026-10-02",
+      "projectId": "p2",
+      "hours": 1.5,
+      "notes": "Call w/ team",
+      "billable": true,
+      "invoiceId": "i1"
+    },
+    {
+      "id": "e2",
+      "date": "2026-11-03",
+      "projectId": "p3",
+      "hours": 0.25,
+      "notes": "Call w/ team",
+      "billable": true,
+      "invoiceId": "i1"
+    },
+    {
+      "id": "e3",
+      "date": "2026-09-04",
+      "projectId": "p4",
+      "hours": 1,
+      "notes": "Call w/ team",
+      "billable": true,
+      "invoiceId": "i1"
+    },
+    {
+      "id": "e4",
+      "date": "2026-10-05",
+      "projectId": "p5",
+      "hours": 2.33,
+      "notes": "Draft memo — review",
+      "billable": true,
+      "invoiceId": "i1"
+    },
+    {
+      "id": "e5",
+      "date": "2026-11-06",
+      "projectId": "p6",
+      "hours": 0.25,
+      "notes": "Call w/ team",
+      "billable": true,
+      "invoiceId": "i1",
+      "source": "external"
+    },
+    {
+      "id": "e6",
+      "date": "2026-09-07",
+      "projectId": "p7",
+      "hours": 1.5,
+      "notes": "",
+      "billable": true,
+      "invoiceId": "i1"
+    },
+    {
+      "id": "e7",
+      "date": "2026-10-08",
+      "projectId": "p8",
+      "hours": 0.25,
+      "notes": "Draft memo — review",
+      "billable": false,
+      "invoiceId": "i1"
+    },
+    {
+      "id": "e8",
+      "date": "2026-11-09",
+      "projectId": "p1",
+      "hours": 0.25,
+      "notes": "",
+      "billable": true,
+      "invoiceId": "i1"
+    },
+    {
+      "id": "e9",
+      "date": "2026-09-10",
+      "projectId": "p2",
+      "hours": 0.25,
+      "notes": "Call w/ team",
+      "billable": true,
+      "invoiceId": "i1"
+    },
+    {
+      "id": "e10",
+      "date": "2026-10-11",
+      "projectId": "p3",
+      "hours": 0.5,
+      "notes": "Call w/ team",
+      "billable": true,
+      "source": "external"
+    },
+    {
+      "id": "e11",
+      "date": "2026-11-12",
+      "projectId": "p4",
+      "hours": 2.33,
+      "notes": "",
+      "billable": true
+    },
+    {
+      "id": "e12",
+      "date": "2026-09-13",
+      "projectId": "p5",
+      "hours": 0.25,
+      "notes": "Draft memo — review",
+      "billable": true
+    },
+    {
+      "id": "e13",
+      "date": "2026-10-14",
+      "projectId": "p6",
+      "hours": 0.25,
+      "notes": "Draft memo — review",
+      "billable": true
+    },
+    {
+      "id": "e14",
+      "date": "2026-11-15",
+      "projectId": "p7",
+      "hours": 1,
+      "notes": "",
+      "billable": false
+    },
+    {
+      "id": "e15",
+      "date": "2026-09-16",
+      "projectId": "p8",
+      "hours": 0.5,
+      "notes": "Call w/ team",
+      "billable": true,
+      "source": "external"
+    },
+    {
+      "id": "e16",
+      "date": "2026-10-17",
+      "projectId": "p1",
+      "hours": 2.33,
+      "notes": "Data analysis 📊",
+      "billable": true
+    },
+    {
+      "id": "e17",
+      "date": "2026-11-18",
+      "projectId": "p2",
+      "hours": 2.33,
+      "notes": "Draft memo — review",
+      "billable": true
+    },
+    {
+      "id": "e18",
+      "date": "2026-09-19",
+      "projectId": "p3",
+      "hours": 0.25,
+      "notes": "Draft memo — review",
+      "billable": true
+    },
+    {
+      "id": "e19",
+      "date": "2026-10-20",
+      "projectId": "p4",
+      "hours": 1,
+      "notes": "Call w/ team",
+      "billable": true
+    },
+    {
+      "id": "e20",
+      "date": "2026-11-21",
+      "projectId": "p5",
+      "hours": 2.33,
+      "notes": "Call w/ team",
+      "billable": true,
+      "source": "external"
+    },
+    {
+      "id": "e21",
+      "date": "2026-09-22",
+      "projectId": "p6",
+      "hours": 2.33,
+      "notes": "Call w/ team",
+      "billable": false
+    },
+    {
+      "id": "e22",
+      "date": "2026-10-23",
+      "projectId": "p7",
+      "hours": 2.33,
+      "notes": "Draft memo — review",
+      "billable": true
+    },
+    {
+      "id": "e23",
+      "date": "2026-11-24",
+      "projectId": "p8",
+      "hours": 1.5,
+      "notes": "",
+      "billable": true
+    },
+    {
+      "id": "e24",
+      "date": "2026-09-25",
+      "projectId": "p1",
+      "hours": 1,
+      "notes": "",
+      "billable": true
+    },
+    {
+      "id": "e25",
+      "date": "2026-10-26",
+      "projectId": "p2",
+      "hours": 2.33,
+      "notes": "",
+      "billable": true,
+      "source": "external"
+    },
+    {
+      "id": "e26",
+      "date": "2026-11-27",
+      "projectId": "p3",
+      "hours": 1,
+      "notes": "Data analysis 📊",
+      "billable": true
+    },
+    {
+      "id": "e27",
+      "date": "2026-09-28",
+      "projectId": "p4",
+      "hours": 0.5,
+      "notes": "Draft memo — review",
+      "billable": true
+    },
+    {
+      "id": "e28",
+      "date": "2026-10-01",
+      "projectId": "p5",
+      "hours": 3.1,
+      "notes": "Draft memo — review",
+      "billable": false
+    },
+    {
+      "id": "e29",
+      "date": "2026-11-02",
+      "projectId": "p6",
+      "hours": 0.25,
+      "notes": "Data analysis 📊",
+      "billable": true
+    },
+    {
+      "id": "e30",
+      "date": "2026-09-03",
+      "projectId": "p7",
+      "hours": 2.33,
+      "notes": "",
+      "billable": true,
+      "source": "external"
+    },
+    {
+      "id": "e31",
+      "date": "2026-10-04",
+      "projectId": "p8",
+      "hours": 1,
+      "notes": "",
+      "billable": true
+    },
+    {
+      "id": "e32",
+      "date": "2026-11-05",
+      "projectId": "p1",
+      "hours": 1,
+      "notes": "Call w/ team",
+      "billable": true
+    },
+    {
+      "id": "e33",
+      "date": "2026-09-06",
+      "projectId": "p2",
+      "hours": 0.25,
+      "notes": "",
+      "billable": true
+    },
+    {
+      "id": "e34",
+      "date": "2026-10-07",
+      "projectId": "p3",
+      "hours": 0.5,
+      "notes": "Data analysis 📊",
+      "billable": true
+    },
+    {
+      "id": "e35",
+      "date": "2026-11-08",
+      "projectId": "p4",
+      "hours": 0.5,
+      "notes": "",
+      "billable": false,
+      "source": "external"
+    },
+    {
+      "id": "e36",
+      "date": "2026-09-09",
+      "projectId": "p5",
+      "hours": 1.5,
+      "notes": "Call w/ team",
+      "billable": true
+    },
+    {
+      "id": "e37",
+      "date": "2026-10-10",
+      "projectId": "p6",
+      "hours": 3.1,
+      "notes": "Call w/ team",
+      "billable": true
+    },
+    {
+      "id": "e38",
+      "date": "2026-11-11",
+      "projectId": "p7",
+      "hours": 2.33,
+      "notes": "Data analysis 📊",
+      "billable": true
+    },
+    {
+      "id": "e39",
+      "date": "2026-09-12",
+      "projectId": "p8",
+      "hours": 1,
+      "notes": "Data analysis 📊",
+      "billable": true
+    },
+    {
+      "id": "e40",
+      "date": "2026-10-13",
+      "projectId": "p1",
+      "hours": 2.33,
+      "notes": "",
+      "billable": true,
+      "source": "external"
+    },
+    {
+      "id": "e41",
+      "date": "2026-11-14",
+      "projectId": "p2",
+      "hours": 2.33,
+      "notes": "",
+      "billable": true
+    },
+    {
+      "id": "e42",
+      "date": "2026-09-15",
+      "projectId": "p3",
+      "hours": 0.25,
+      "notes": "Call w/ team",
+      "billable": false
+    },
+    {
+      "id": "e43",
+      "date": "2026-10-16",
+      "projectId": "p4",
+      "hours": 1,
+      "notes": "",
+      "billable": true
+    },
+    {
+      "id": "e44",
+      "date": "2026-11-17",
+      "projectId": "p5",
+      "hours": 3.1,
+      "notes": "Call w/ team",
+      "billable": true
+    },
+    {
+      "id": "e45",
+      "date": "2026-09-18",
+      "projectId": "p6",
+      "hours": 0.25,
+      "notes": "Data analysis 📊",
+      "billable": true,
+      "source": "external"
+    },
+    {
+      "id": "e46",
+      "date": "2026-10-19",
+      "projectId": "p7",
+      "hours": 3.1,
+      "notes": "",
+      "billable": true
+    },
+    {
+      "id": "e47",
+      "date": "2026-11-20",
+      "projectId": "p8",
+      "hours": 1,
+      "notes": "",
+      "billable": true
+    },
+    {
+      "id": "e48",
+      "date": "2026-09-21",
+      "projectId": "p1",
+      "hours": 3.1,
+      "notes": "Data analysis 📊",
+      "billable": true
+    },
+    {
+      "id": "e49",
+      "date": "2026-10-22",
+      "projectId": "p2",
+      "hours": 0.25,
+      "notes": "",
+      "billable": false
+    },
+    {
+      "id": "e50",
+      "date": "2026-11-23",
+      "projectId": "p3",
+      "hours": 1,
+      "notes": "Draft memo — review",
+      "billable": true,
+      "source": "external"
+    },
+    {
+      "id": "e51",
+      "date": "2026-09-24",
+      "projectId": "p4",
+      "hours": 2.33,
+      "notes": "Call w/ team",
+      "billable": true
+    },
+    {
+      "id": "e52",
+      "date": "2026-10-25",
+      "projectId": "p5",
+      "hours": 1.5,
+      "notes": "Call w/ team",
+      "billable": true
+    },
+    {
+      "id": "e53",
+      "date": "2026-11-26",
+      "projectId": "p6",
+      "hours": 0.5,
+      "notes": "Data analysis 📊",
+      "billable": true
+    },
+    {
+      "id": "e54",
+      "date": "2026-09-27",
+      "projectId": "p7",
+      "hours": 0.5,
+      "notes": "Draft memo — review",
+      "billable": true
+    },
+    {
+      "id": "e55",
+      "date": "2026-10-28",
+      "projectId": "p8",
+      "hours": 1.5,
+      "notes": "",
+      "billable": true,
+      "source": "external"
+    },
+    {
+      "id": "e56",
+      "date": "2026-11-01",
+      "projectId": "p1",
+      "hours": 1.5,
+      "notes": "Call w/ team",
+      "billable": false
+    },
+    {
+      "id": "e57",
+      "date": "2026-09-02",
+      "projectId": "p2",
+      "hours": 0.5,
+      "notes": "",
+      "billable": true
+    },
+    {
+      "id": "e58",
+      "date": "2026-10-03",
+      "projectId": "p3",
+      "hours": 1.5,
+      "notes": "Data analysis 📊",
+      "billable": true
+    },
+    {
+      "id": "e59",
+      "date": "2026-11-04",
+      "projectId": "p4",
+      "hours": 0.5,
+      "notes": "",
+      "billable": true
+    }
+  ],
+  "invoices": [
+    {
+      "id": "i1",
+      "number": "TST-0001",
+      "clientId": "c1",
+      "month": "2026-09",
+      "issueDate": "2026-10-01",
+      "dueDate": "2026-10-16",
+      "status": "sent",
+      "lines": [
+        {
+          "type": "retainer",
+          "desc": "Retainer – September",
+          "qty": 1,
+          "rate": 5000,
+          "amount": 5000
+        }
+      ],
+      "entryIds": [
+        "e0",
+        "e1",
+        "e2",
+        "e3",
+        "e4",
+        "e5",
+        "e6",
+        "e7",
+        "e8",
+        "e9"
+      ],
+      "taxRate": 0,
+      "subtotal": 5000,
+      "tax": 0,
+      "total": 5000,
+      "notes": "",
+      "payments": [
+        {
+          "id": "pay1",
+          "date": "2026-10-10",
+          "amount": 3500,
+          "method": "ACH"
+        }
+      ]
+    },
+    {
+      "id": "i2",
+      "number": "TST-0002",
+      "clientId": "c3",
+      "month": "2026-10",
+      "issueDate": "2026-11-01",
+      "dueDate": "2026-11-16",
+      "status": "draft",
+      "lines": [
+        {
+          "type": "time",
+          "projectId": "p3",
+          "desc": "Advisory",
+          "qty": 2.5,
+          "rate": 200,
+          "amount": 500
+        }
+      ],
+      "entryIds": [],
+      "taxRate": 0,
+      "subtotal": 500,
+      "tax": 0,
+      "total": 500,
+      "notes": "Draft"
+    }
+  ],
+  "meta": [
+    {
+      "id": "settings",
+      "bizName": "Example Consulting",
+      "email": "billing@example.com",
+      "address": "100 Example Street\nSpringfield, ST 00000",
+      "prefix": "TST-",
+      "terms": 15,
+      "rate": 225,
+      "payInfo": "Pay by ACH to Example Bank, account name Example Consulting LLC, account ending 0000. (Fake sample data.)"
+    },
+    {
+      "id": "timer",
+      "running": false
+    },
+    {
+      "id": "backup",
+      "lastExport": "2026-11-01T10:00:00.000Z",
+      "lastFile": "x.json"
+    }
+  ]
+}
