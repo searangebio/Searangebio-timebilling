@@ -4,6 +4,8 @@
 
 Track hours with a timer or manual entries, set up retainers and per-project rates, turn billable time into invoices (print or PDF), record payments, and keep an audit trail. Your data lives in a SQLite database on a small server **you** control, with nightly encrypted backups to **your** Google Drive.
 
+**Not a developer? [Set it up with your AI assistant → SETUP-WITH-AI.md](SETUP-WITH-AI.md)**
+
 ![Time tab](docs/screenshots/02-time.png)
 
 ## What it does
@@ -22,26 +24,6 @@ Track hours with a timer or manual entries, set up retainers and per-project rat
 | ![Terms](docs/screenshots/01-terms.png) | ![Clients](docs/screenshots/03-clients-total.png) | ![Invoice](docs/screenshots/04-invoice.png) |
 
 Screenshots use fake sample data (Acme Labs, Globex Bio, Initech Ltd). Regenerate them with `.venv/bin/python tools/screenshots.py` (see Development).
-
-## Set it up with Grok Bot
-
-Not a developer? You can have an AI assistant such as Grok Bot do the setup with you. Copy the prompt below into a chat, fill in your sign-in email, and it will walk you through each step. It will ask you to approve anything that signs in, costs money, or goes live.
-
-```text
-Help me self-host searangebio-timebilling, a free open-source time-tracking and invoicing app.
-Code: https://github.com/searangebio/Searangebio-timebilling
-Sign-in email(s) that should have access: [your Google email]
-
-Please:
-1. Read the README and set the app up on Fly.io using the "Deploy on Fly.io" steps.
-   Tell me the expected monthly cost before creating anything, and ask before any step that costs money.
-2. Walk me through creating the Google OAuth client (I'll click through the Google Cloud console myself if needed)
-   and store the client ID and secret as Fly secrets, never in the code or chat.
-3. Generate SECRET_KEY and BACKUP_KEY for me, set ALLOWED_EMAILS, and deploy.
-4. Optionally turn on nightly encrypted backups to my Google Drive and run one test backup and restore.
-5. When it's live, give me the URL, confirm I can sign in and accept the terms, and tell me how to update it later.
-Don't enable the optional bank integration unless I ask.
-```
 
 ## Self-hosting guide
 
@@ -102,7 +84,7 @@ fly deploy
 fly scale count 1               # exactly one machine: SQLite and the backup scheduler expect one
 ```
 
-Then open the site, sign in, accept the terms, and click the badge in the bottom-left corner to reach `/admin`.
+Then open the site, sign in, accept the terms, and click the status badge at the bottom of the page to reach `/admin`.
 
 ### Optional: nightly Google Drive backups
 
