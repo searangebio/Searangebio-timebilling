@@ -162,14 +162,16 @@
     b.textContent = txt; b.style.background = bg; b.style.color = '#fff';
     b.href = state === 'signedout' ? '/login' : '/admin';
   }
-  let backupWarn = '';
+  let backupWarn = '', serverBackup = null;
   async function checkBackups() {
     try {
       const r = await api('GET', '/api/status'); if (r.status !== 200) return;
       const s = r.body, ok = s.backupOk, rt = s.restoreTest;
+      serverBackup = { driveConnected: !!s.driveConnected, lastOkAt: ok ? ok.at : null };
       const age = ok ? (Date.now() - Date.parse(ok.at)) / 864e5 : null;
       backupWarn = !s.driveConnected ? 'Backups: Drive not connected' : age == null ? 'No server backup yet' : age > 2 ? 'Last backup ' + Math.floor(age) + ' days ago' : rt && !rt.ok ? 'Restore test failed' : '';
       badge();
+      window.dispatchEvent(new Event('tb-backup-status'));
     } catch (e) { }
   }
 
@@ -185,7 +187,7 @@
   };
   window.claude = window.claude || {};
   window.claude.use = async name => (name === 'db' ? db : null);
-  window.TB = { flush, pull, request: api, state: () => state, queue: () => queue.slice(), device };
+  window.TB = { backupStatus: () => serverBackup, flush, pull, request: api, state: () => state, queue: () => queue.slice(), device };
 
   // first load: if nothing is cached and the server can't be reached, show an empty app rather than hang
   pull().then(() => { if (!loaded) { loaded = true; emitAll(); } checkBackups(); });

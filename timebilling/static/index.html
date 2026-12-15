@@ -491,7 +491,7 @@ function renderNotice() {
     out.push('<div class="banner ex"><div class="row between"><span>Example data is loaded. Records marked Example are not real.</span><button class="btn sm" data-act="clear-examples">Clear example data</button></div></div>');
   } else {
     const later = lsGet('tbl.remindAfter');
-    if (!storeError && backupDue() && (!later || today() >= later)) { const d = daysSinceBackup(); out.push('<div class="banner"><div class="row between"><span>' + (d == null ? 'You have not downloaded a backup yet. A backup file keeps your records safe if this browser’s data is cleared.' : 'Your last backup was ' + d + ' days ago.') + '</span><span class="row"><button class="btn sm" data-act="export-all">Back up now</button><button class="btn ghost sm" data-act="remind-later">Later</button></span></div></div>'); }
+    if (!storeError && backupDue() && (!later || today() >= later)) { const d = daysSinceBackup(); out.push('<div class="banner"><div class="row between"><span>' + (serverBk() && !serverBk().driveConnected ? 'Nightly Google Drive backups are not connected yet. Open Backups in /admin and click Connect Google Drive, or download a backup file now.' : d == null ? 'You have not downloaded a backup yet. A backup file keeps your records safe if this browser’s data is cleared.' : 'Your last backup was ' + d + ' days ago.') + '</span><span class="row"><button class="btn sm" data-act="export-all">Back up now</button><button class="btn ghost sm" data-act="remind-later">Later</button></span></div></div>'); }
     const nm = nudgeMonth();
     if (nm && lsGet('tbl.nudged') !== nm) { const rc = readyClients(nm); if (rc.length) out.push('<div class="banner ex"><div class="row between"><span><b>Month end.</b> ' + rc.length + ' client' + (rc.length > 1 ? 's have' : ' has') + ' work ready to invoice for ' + esc(monthLabel(nm)) + ': ' + esc(rc.map(c => c.name).join(', ')) + '.</span><span class="row"><button class="btn sm" data-act="nudge-go" data-m="' + nm + '">Review</button><button class="btn ghost sm" data-act="nudge-off" data-m="' + nm + '">Dismiss</button></span></div></div>'); }
   }
@@ -713,7 +713,7 @@ function renderSetup() {
     '<label class="f">Invoice footer<input id="s-foot" value="' + esc(s.footer) + '"></label>' +
     '<div class="row"><button class="btn primary" data-act="save-settings">Save settings</button></div></div></div>' +
     (TIP_URL ? '<div class="panel"><div class="body small muted">searangebio-timebilling is free and open source. If it saves you time, you can <a href="' + esc(TIP_URL) + '" target="_blank" rel="noopener noreferrer">support this project</a>. Tips are optional gifts and do not buy support or features.</div></div>' : '') +
-    '<div class="panel"><header><h3>Your data</h3><span class="small muted">' + esc(backupLabel()) + '</span></header><div class="body stack"><div class="muted">' + (backend === 'db' ? 'Saved in this app’s database on your server and synced to every device you sign in on. Download a backup file now and then; nightly Google Drive backups are optional (see /admin).' : 'Saved in this browser only. Clearing site data, private windows or switching computers will not carry it over, so keep a backup file.') + '</div>' +
+    '<div class="panel"><header><h3>Your data</h3><span class="small muted">' + esc(backupLabel()) + '</span></header><div class="body stack"><div class="muted">' + (backend === 'db' ? 'Saved in this app’s database on your server and synced to every device you sign in on. Nightly encrypted Google Drive backups run on the server once Drive is connected in /admin; you can also download a backup file any time.' : 'Saved in this browser only. Clearing site data, private windows or switching computers will not carry it over, so keep a backup file.') + '</div>' +
     '<dl class="facts small"><dt>Last backup file</dt><dd>' + (backupMeta().lastExport ? esc(new Date(backupMeta().lastExport).toLocaleString('en-US')) + (backupMeta().lastFile ? ' · <span class="mono">' + esc(backupMeta().lastFile) + '</span>' : '') : 'Never') + '</dd>' +
     (SEED ? '<dt>Bundled data</dt><dd>This copy of the app file carries your data (' + esc(seedLabel()) + '). It is used only the first time the file opens in a browser with no saved data' + (lsGet('tbl.seeded') ? '; it was loaded here on ' + esc(new Date(num(lsGet('tbl.seeded'))).toLocaleDateString('en-US')) : '; this browser already had data, so it was ignored') + '. <button class="btn sm" data-act="seed-restore">Restore bundled copy…</button></dd>' : '') + '<dt>Browser storage</dt><dd>' + (UI.persist === true ? pill('Protected', 'ok') + ' the browser will not clear it on its own' : UI.persist === false ? pill('Not protected', 'warn') + ' the browser may clear it if the disk runs low' : 'Protection not available in this browser') + '</dd></dl>' +
     '<div class="row">' + (window.showSaveFilePicker ? '<button class="btn primary" data-act="backup-save">Save backup file…</button><button class="btn" data-act="export-all">Download backup (JSON)</button>' : '<button class="btn primary" data-act="export-all">Download backup (JSON)</button>') + '<button class="btn" data-act="import-file" data-p="backup">Restore from backup…</button></div>' +
@@ -1199,8 +1199,22 @@ function takeSnapshot(reason) {
 function dailySnapshot() { if (lsGet('tbl.snapday') !== today()) takeSnapshot('Daily'); }
 const backupMeta = () => byId(S.meta, 'backup') || {};
 const daysSinceBackup = () => { const x = backupMeta().lastExport; return x ? dayDiff(ymd(new Date(x)), today()) : null; };
-function backupLabel() { const d = daysSinceBackup(); return d == null ? 'Never backed up' : d <= 0 ? 'Backed up today' : d === 1 ? 'Backed up yesterday' : 'Backed up ' + d + ' days ago'; }
-const backupDue = () => { const d = daysSinceBackup(); return hasData(S) && (d == null || d >= 7); };
+// On the hosted app the server makes the nightly Google Drive backups; show their state, not just file downloads.
+const serverBk = () => (backend === 'db' && window.TB && typeof window.TB.backupStatus === 'function') ? window.TB.backupStatus() : null;
+const serverBkAge = sb => sb && sb.lastOkAt ? Math.max(0, (Date.now() - Date.parse(sb.lastOkAt)) / 864e5) : null;
+const serverBkFresh = sb => { const a = serverBkAge(sb); return !!(sb && sb.driveConnected && a != null && a <= 2); };
+function backupLabel() {
+  const sb = serverBk();
+  if (sb) {
+    if (!sb.driveConnected) return 'Nightly backups: Drive not connected';
+    const a = serverBkAge(sb);
+    if (a == null) return 'Nightly backups: none yet';
+    const n = Math.floor(a);
+    return 'Nightly backup: ' + (n <= 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago');
+  }
+  const d = daysSinceBackup(); return d == null ? 'Never backed up' : d <= 0 ? 'Backed up today' : d === 1 ? 'Backed up yesterday' : 'Backed up ' + d + ' days ago';
+}
+const backupDue = () => { if (serverBkFresh(serverBk())) return false; const d = daysSinceBackup(); return hasData(S) && (d == null || d >= 7); };
 const backupPayload = () => JSON.stringify(Object.assign({ format: 'timebilling-backup', version: 1, exportedAt: new Date().toISOString() }, S), null, 2);
 async function backupNow(useDialog) {
   const name = 'timebilling-backup-' + today() + '.json', data = backupPayload();
@@ -1909,6 +1923,7 @@ async function init() {
   });
   setTimeout(() => { if (!ready) go(); }, 6000);
 }
+window.addEventListener('tb-backup-status', () => { if (ready) render(); });
 init();
 })();
 </script>

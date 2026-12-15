@@ -15,7 +15,7 @@ Track hours with a timer or manual entries, set up retainers and per-project rat
 - **Clients tab totals row:** projects, hours, unbilled amount and hours, and amount owed, with each currency totalled separately.
 - **Invoices:** drafts, sent, paid and void. Sent invoices are locked (changes ask for a new revision and the sent version is kept). Payments, balances carried forward, CSV and PDF export.
 - **Sync and history:** each record has a version number, offline edits queue and upload later, conflicts ask which version to keep, and every change is logged.
-- **Backups:** nightly AES-256-GCM encrypted backups to a Google Drive folder, 30 daily plus 12 monthly kept, with a monthly automatic restore test. Backup JSON can be exported and imported from `/admin`.
+- **Backups:** nightly AES-256-GCM encrypted backups to a Google Drive folder, 30 daily plus 12 monthly kept, with a monthly automatic restore test. **They start only after a one-time setup:** set `BACKUP_KEY` and click **Connect Google Drive** in `/admin` (see [Nightly Google Drive backups](#nightly-google-drive-backups-one-time-setup)). The app shows the last nightly backup at the top of the page. Backup JSON can also be exported and imported from `/admin`.
 - **Click-through terms:** first sign-in shows a terms screen you must accept; the acceptance, time and terms version are stored, and it re-prompts if the version changes.
 - **Optional Mercury integration** (off by default): read-only invoice payment sync and an optional "push as draft" for Mercury users. See [Mercury](#optional-mercury).
 
@@ -59,7 +59,8 @@ Open <http://localhost:8080>. **Google sign-in is the only way in (there is no p
 ### Google OAuth setup
 
 1. In <https://console.cloud.google.com/> create or pick a project and enable the **Google Drive API** (only needed for Drive backups).
-2. **OAuth consent screen:** choose *Internal* if you have a Google Workspace organization, otherwise *External* (you can leave it in "Testing" and add yourself as a test user; note Google expires refresh tokens after 7 days in Testing mode, so for Drive backups either publish the app or reconnect Drive weekly).
+2. **OAuth consent screen:** choose *Internal* if you have a Google Workspace organization (no expiry problem). Otherwise choose *External*.
+   > **Warning: Testing mode silently stops your backups.** Google expires Drive refresh tokens after **7 days** while an External consent screen is in "Testing", so nightly backups would work for a week and then stop. After you finish setup, click **Publish app** on the consent screen (to "In production"; for personal use you do not need Google's verification, you just click through an "unverified app" notice when you connect Drive). If you stay in Testing, you must reconnect Drive in `/admin` every week.
    Scopes: `openid`, `email`, `profile`, and `.../auth/drive.file` (the app can only see files it created, not the rest of your Drive).
 3. **Credentials -> Create credentials -> OAuth client ID -> Web application.** Authorized redirect URI: `https://<your-app>.fly.dev/auth/callback` (and `http://localhost:8080/auth/callback` for local use).
 4. Put the client ID and secret in `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
@@ -86,11 +87,14 @@ fly scale count 1               # exactly one machine: SQLite and the backup sch
 
 Then open the site, sign in, accept the terms, and click the status badge at the bottom of the page to reach `/admin`.
 
-### Optional: nightly Google Drive backups
+### Nightly Google Drive backups (one-time setup)
+
+**Nightly backups do not start on their own.** They begin only after both of these are done: `BACKUP_KEY` is set as a Fly secret, and you have clicked **Connect Google Drive** in `/admin`. Until then the app shows "Nightly backups: Drive not connected" (or "none yet") at the top and in the footer badge. Once connected, a backup runs every night after 2 AM in your `APP_TZ` time zone.
 
 1. Make sure the Drive API is enabled and the `drive.file` scope is on your consent screen.
 2. In `/admin` click **Connect Google Drive** and approve. The refresh token is stored encrypted in your database.
 3. Click **Back up now**, then **Run restore test now**. Both should report ok, and a "searangebio-timebilling Backups" folder appears in your Drive.
+   Check back the next morning: the top of the app should say "Nightly backup: today". If it says Drive is not connected, or the last backup is more than 2 days old, reconnect Drive in `/admin` (the usual cause is a consent screen still in Testing mode).
 4. To restore: download the `.tbb` file and run `BACKUP_KEY=... python tools/decrypt_backup.py file.tbb > restored.json`, then import `restored.json` in `/admin`.
 
 Backups are encrypted with `BACKUP_KEY`. **Lose the key and the backups are unreadable.** Fly also takes daily volume snapshots (kept 5 days by default).

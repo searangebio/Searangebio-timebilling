@@ -6,7 +6,7 @@ searangebio-timebilling is a free, open-source app for tracking your billable ho
 
 - **Google sign-in setup:** free. Creating the Google sign-in settings for your copy does not need a billing account.
 - **Hosting on [Fly.io](https://fly.io):** roughly a few dollars a month. The app's default setup is one small always-on server ($3.69/month) plus 1 GB of storage ($0.15/month), about **$3.84/month** at Fly.io's lowest-priced regions (Ashburn, Virginia and Secaucus, NJ); other regions can cost more. Prices change, so check [Fly.io's pricing page](https://fly.io/docs/about/pricing/) (checked 2026-12-13). Fly.io's [Free plan](https://fly.io/docs/about/free-plan/) gives new accounts $1 of credit without a card, but without a card it stops machines after 5 minutes, so you need a credit or debit card on file to keep your app running. With a card, the Free plan includes $5 of usage each month, which can cover this setup while you stay within it; if a month's usage goes over $5, that month is billed at normal rates.
-- **Google Drive backups (optional):** free within the storage you already have in your Google account. Backups are only a few MB.
+- **Nightly Google Drive backups:** free within the storage you already have in your Google account. Backups are only a few MB. They start only after a one-time setup (a BACKUP_KEY plus connecting Google Drive in /admin), and the Google consent screen must be published, not left in Testing mode, or Google cuts off access after 7 days.
 
 ## How to use this
 
@@ -34,12 +34,12 @@ READ THE INSTRUCTIONS FIRST
 WHAT I WILL END UP WITH
 - My own private web address, like https://their-name-billing.fly.dev, served over HTTPS.
 - Only the Google accounts I list can sign in. Everyone else is turned away.
-- My data lives on my own small server, and (optionally) nightly encrypted backups go to my own Google Drive.
+- My data lives on my own small server, and nightly encrypted backups go to my own Google Drive once I finish the one-time backup setup (steps 8, 10 and 14).
 
 WHAT I WILL NEED (tell me this up front)
 - A computer (Mac or Windows) and a Google account.
 - A Fly.io account with a credit or debit card. Hosting costs roughly a few dollars a month: the default setup is one small always-on server ($3.69/month) plus 1 GB of storage ($0.15/month), about $3.84/month in Fly.io's lowest-priced regions. Fly.io's Free plan includes $5 of usage a month once a card is added, which can cover this; without a card, Fly.io stops machines after 5 minutes.
-- Google sign-in setup is free. Optional Google Drive backups use my existing Google storage.
+- Google sign-in setup is free. Nightly Google Drive backups use my existing Google storage.
 - About 45 minutes.
 
 WALK ME THROUGH THESE STEPS, IN THIS ORDER, MATCHING THE README
@@ -48,7 +48,7 @@ WALK ME THROUGH THESE STEPS, IN THIS ORDER, MATCHING THE README
 3. Optional local try-out, following the README's "Run it locally" section: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt, then cp .env.example .env, edit .env, then set -a; . ./.env; set +a and .venv/bin/gunicorn --bind 127.0.0.1:8080 wsgi:app, and open http://localhost:8080. Tell me this is optional; sign-in still needs the Google settings from step 6.
 4. Create a Fly.io account at https://fly.io and install its command-line tool, flyctl: on Mac, "brew install flyctl", or on Mac/Linux "curl -L https://fly.io/install.sh | sh" (for Windows, use the Windows instructions in Fly.io's docs). Then "fly auth login", which opens my browser to sign in.
 5. Choose an app name. It must be unique across all of Fly.io, lowercase letters, numbers and dashes, for example my-name-billing. My web address will be https://<app-name>.fly.dev. Then copy fly.toml.example to fly.toml and replace [your-unique-app-name] in both places (the app name and BASE_URL), and pick a region if I like (default iad). fly.toml is ignored by git, so my settings are not shared.
-6. Create the Google sign-in settings (free, no billing account), following the README's "Google OAuth setup" section: in https://console.cloud.google.com/ create or pick a project; set up the OAuth consent screen (Internal for a Google Workspace organization, otherwise External, where I can stay in Testing mode and add myself as a test user; note Testing mode expires Drive backup access after 7 days, so publish the app if I want Drive backups to keep working); create an OAuth client ID of type "Web application"; add the authorized redirect URI https://<app-name>.fly.dev/auth/callback (my BASE_URL plus /auth/callback). If I also want Drive backups, enable the Google Drive API and add the drive.file scope. Google shows a client ID and a client secret.
+6. Create the Google sign-in settings (free, no billing account), following the README's "Google OAuth setup" section: in https://console.cloud.google.com/ create or pick a project; set up the OAuth consent screen (Internal for a Google Workspace organization, otherwise External, where I can stay in Testing mode and add myself as a test user; IMPORTANT: in Testing mode Google silently expires Drive backup access after 7 days, so after setup have me click Publish app on the consent screen so nightly backups keep working; for personal use no Google verification is needed, I just click through an unverified-app notice when connecting Drive. If I stay in Testing mode I must reconnect Drive every week); create an OAuth client ID of type "Web application"; add the authorized redirect URI https://<app-name>.fly.dev/auth/callback (my BASE_URL plus /auth/callback). To get nightly Drive backups (recommended), enable the Google Drive API and add the drive.file scope. Google shows a client ID and a client secret.
 7. Create the server and its storage on Fly.io: fly apps create <app-name>, then fly volumes create billing_data --app <app-name> --region <region> --size 1
 8. Generate my two secret keys, on my own computer, and save BACKUP_KEY in a password manager right away (if I lose it, backups cannot be read):
    SECRET_KEY:  python3 -c "import secrets;print(secrets.token_hex(32))"
@@ -60,7 +60,7 @@ WALK ME THROUGH THESE STEPS, IN THIS ORDER, MATCHING THE README
 11. Deploy: fly deploy, then fly scale count 1 so exactly one machine runs (the database and nightly backups expect one). If fly deploy would create extra machines, keep it to one.
 12. First sign-in: open https://<app-name>.fly.dev, click "Sign in with Google" with an allowed account, and read and accept the terms.
 13. In the app, open the Settings tab and enter my business name, billing email, address, default rate, payment terms, invoice prefix, payment instructions and invoice footer.
-14. Optional, Google Drive backups: in the app, the status badge at the bottom of the page links to /admin (or open https://<app-name>.fly.dev/admin). Click "Connect Google Drive" and approve, then "Back up now" and "Run restore test now"; both should report ok, and a "searangebio-timebilling Backups" folder appears in my Drive.
+14. Recommended, turn on nightly Google Drive backups (they do NOT start until I do this, and they need the BACKUP_KEY from step 10): in the app, the status badge at the bottom of the page links to /admin (or open https://<app-name>.fly.dev/admin). Click "Connect Google Drive" and approve, then "Back up now" and "Run restore test now"; both should report ok, and a "searangebio-timebilling Backups" folder appears in my Drive. Confirm the consent screen is published (step 6), and tell me to check the next morning that the top of the app says "Nightly backup: today".
 15. Optional, Mercury: only if I bank with Mercury and want it. It is off by default. Start with the read-only option: a Read Only token from Mercury (Settings -> Tokens), set with fly secrets set MERCURY_API_TOKEN=... The "push as draft" option is a separate extra opt-in; only set it up if I ask.
 16. Updating later: get the newer code (download the new ZIP or git pull), open a terminal in that folder, and run fly deploy again. My data stays on the Fly.io storage volume. Remind me to keep a backup before updating.
 
