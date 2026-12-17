@@ -27,6 +27,16 @@ cfg = Config(TESTING=True, DATA_DIR=tmp, DB_PATH=tmp + "/shots.sqlite3", SECRET_
              BACKUP_KEY=base64.b64encode(os.urandom(32)).decode(), SCHEDULER=False, TIP_JAR_URL="")
 app = create_app(cfg, drive_factory=lambda t: FakeDrive())
 
+# Fake, throw-away state only: pretend Google Drive is connected and a nightly backup and restore test
+# succeeded just now, so the screenshots show the normal healthy status ("Nightly backup: today").
+from datetime import datetime, timezone
+from timebilling import backup as bk
+app.tb["save_refresh_token"]("fake-refresh-token-for-screenshots")
+_now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+for _kind in ("backup", "restore_test"):
+    app.tb["con"].execute("INSERT INTO jobs(kind,at,ok,detail) VALUES(?,?,1,?)", (_kind, _now, json.dumps({"name": "sample-backup.tbb"})))
+app.tb["con"].commit()
+
 
 @app.get("/__login/<accepted>")  # exists only in this throw-away server
 def _login(accepted):
@@ -54,9 +64,11 @@ with sync_playwright() as pw:
     # 2. the app, with fake data
     ctx = br.new_context(viewport={"width": 1280, "height": 860}, bypass_csp=True); p = ctx.new_page()
     p.goto(B + "/__login/1"); p.goto(B + "/"); wait_synced(p)
+    p.wait_for_function("document.getElementById('bk') && document.getElementById('bk').textContent === 'Nightly backup: today'", timeout=15000)
     st = p.evaluate("fetch('/api/import',{method:'POST',headers:{'X-CSRF-Token':'tok','Content-Type':'application/json'},body:%s}).then(r=>r.status)" % json.dumps(FIX.read_text()))
     assert st == 200
     p.reload(); wait_synced(p)
+    p.wait_for_function("document.getElementById('bk') && document.getElementById('bk').textContent === 'Nightly backup: today'", timeout=15000)
     for _ in range(24):
         if p.inner_text("#mlabel").strip() == "November 2026":
             break
